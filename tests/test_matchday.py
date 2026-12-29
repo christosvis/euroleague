@@ -1,7 +1,7 @@
 """Run with: uv run python -m unittest discover tests"""
 import datetime as dt, io, unittest, urllib.error
 from unittest import mock
-import numpy as np
+import numpy as np, pandas as pd
 from euroleague import analyse, build, store
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
@@ -51,6 +51,9 @@ class T(unittest.TestCase):
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
             for mark in ("/*DATA*/null", "<!--NAV-->"): self.assertEqual(html.count(mark), 1, f"{template} {mark}")
             self.assertIn("aria-current=page", build.nav(file))
+    def test_shot_model_ignores_flags_that_reveal_the_result(self):
+        s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
+        self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))
     def test_odds_add_up(self):
         teams = [f"T{i}" for i in range(12)]; G = [dict(home=a, away=b, home_pts=80 + 11 - i, away_pts=80, game=i) for i, a in enumerate(teams) for b in teams if a != b]
         m = analyse.rate(G, teams, 3.5); o = analyse.odds(G[:66], G[66:], teams, m); self.assertAlmostEqual(sum(v["t6"] for v in o.values()), 6); self.assertAlmostEqual(sum(v["xw"] for v in o.values()), len(G)); self.assertGreater(m[0][0], m[0][11])
