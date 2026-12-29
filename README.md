@@ -1,0 +1,34 @@
+# Euroleague
+
+Euroleague basketball pages that rebuild themselves after every round.
+
+**Live site: https://christosvis.github.io/euroleague/**
+
+The matchday page shows, for any round this season:
+
+- the round's best game as a win probability chart, and every other result
+- each team's chance of a top-six and top-ten finish, and how it moved
+- the best shooters and plus-minus of the round and the season
+- forecasts for the next games, with the model's record so far
+
+[docs/PLAN.md](docs/PLAN.md) lists what gets built next.
+
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/).
+
+    uv run update.py --open
+
+The first run downloads the whole season at about one request a second, so allow 10 to 15 minutes. After that, a full round takes about a minute and a half. `uv run update.py --help` lists the options.
+
+## How it stays up to date
+
+A [GitHub workflow](.github/workflows/update.yml) runs every night and morning. It fetches finished games, checks them against the official scores, rebuilds the site and publishes it. The database is kept in the workflow's cache and is not in this repo.
+
+## Working on this repo
+
+People and coding agents should start with [AGENTS.md](AGENTS.md). [docs/DATA.md](docs/DATA.md) covers the API and database. [docs/METHODS.md](docs/METHODS.md) covers the models and how well they do.
+
+## Credits
+
+This is an unofficial project with no link to Euroleague Basketball. Data comes from Euroleague's public API. The ideas grew out of work by [Georgios Giasemidis](https://github.com/giasemidis/euroleague_api) and [Yigit Asik](https://github.com/YigitAsik/Euroleague-Apps); none of their code is used here.

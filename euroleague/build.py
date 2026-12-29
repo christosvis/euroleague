@@ -1,0 +1,29 @@
+"""Turns data into pages. To add a page, write pages/<name>.html and a function here, then list it in PAGES."""
+import json, os, pathlib
+from . import store
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+REPO = "https://github.com/christosvis/euroleague"
+
+def matchday(con, season):
+    from . import analyse
+    return analyse.report(con, season)
+
+# file in site/, name in the menu, template in pages/, function(con, season) -> dict
+PAGES = [("index.html", "Matchday", "matchday.html", matchday)]
+
+def nav(current):
+    links = [f'<a href="{"./" if f == "index.html" else f}"{" aria-current=page" if f == current else ""}>{t}</a>' for f, t, _, _ in PAGES]
+    return "<nav>" + "".join(links) + f'<a href="{REPO}/blob/main/docs/PLAN.md">What is next</a><a href="{REPO}">Code</a></nav>'
+
+def build(con, season):
+    SITE.mkdir(exist_ok=True); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
+        games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0])
+    for file, _, template, data in PAGES:
+        html = (ROOT / "pages" / template).read_text(encoding="utf-8")
+        for mark in ("/*DATA*/null", "<!--NAV-->"):
+            if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
+        body = json.dumps(data(con, season) | common, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
+        tmp = SITE / (file + ".tmp"); tmp.write_text(html.replace("<!--NAV-->", nav(file)).replace("/*DATA*/null", body), encoding="utf-8"); os.replace(tmp, SITE / file)
+        print(f"Built site/{file}")

@@ -1,0 +1,78 @@
+name: Update the site
+on:
+  schedule:                      # UTC. Late games end around 22:45; the morning run catches slow stats.
+    - cron: "17 23 * * *"
+    - cron: "23 6 * * *"
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      load_season:
+        description: "Also load a past season, by start year (2025 means 2025-26). Takes about 25 minutes."
+        default: ""
+permissions:
+  contents: read
+concurrency:                     # one at a time: the API blocks fast or parallel downloads
+  group: update
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: write             # only for the keep-alive step
+    outputs:
+      built: ${{ steps.update.outputs.built }}
+      late: ${{ steps.update.outputs.late }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --locked python -m unittest discover tests
+      - uses: actions/cache/restore@v6
+        with:
+          path: euroleague.db
+          key: euroleague-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: euroleague-db-
+      - name: Load a past season
+        if: inputs.load_season != ''
+        env:
+          SEASON: ${{ inputs.load_season }}
+        run: uv run --locked update.py --season "$SEASON" --no-build
+      - id: update
+        run: uv run --locked update.py
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('euroleague.db') != ''
+        with:
+          path: euroleague.db
+          key: euroleague-db-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/configure-pages@v6
+        if: steps.update.outputs.built == 'true'
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.update.outputs.built == 'true'
+        with:
+          path: site
+      - name: Keep the schedule alive      # GitHub switches schedules off after 60 days without commits
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
+  deploy:
+    needs: build
+    if: needs.build.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - id: go
+        uses: actions/deploy-pages@v5
+  complain:                      # the site is already updated; this only makes GitHub email the owner
+    needs: [build, deploy]
+    if: always() && needs.build.outputs.late != '' && needs.build.outputs.late != '0'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::error::Games that finished over a day ago still have no stats. See the build log." && exit 1

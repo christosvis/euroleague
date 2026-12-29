@@ -1,0 +1,160 @@
+"""Everything the matchday page shows, worked out from the database."""
+import collections, datetime as dt, warnings
+import numpy as np, pandas as pd
+from scipy.stats import norm
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold
+from .store import when
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+SIMS = 10000
+PRIOR = 8.0            # pulls team ratings toward average, worth 8 games
+HOME_GAMES = 60        # weight of past seasons when estimating home advantage
+
+# ---------- team ratings and season odds ----------
+def usual_home(con, season):
+    r = con.execute("select avg(home_pts-away_pts) from games where season between ? and ? and played=1 and phase='RS' and neutral=0", (season - 3, season - 1)).fetchone()[0]
+    return 3.5 if r is None else r
+
+def rate(played, teams, home0):
+    """Ridge regression on scoring margins: rating per team plus home advantage, with uncertainty."""
+    ix = {t: i for i, t in enumerate(teams)}; n, k = len(played), len(teams)
+    X = np.zeros((n, k + 1)); y = np.zeros(n)
+    for i, g in enumerate(played): X[i, ix[g["home"]]] = 1; X[i, ix[g["away"]]] = -1; X[i, k] = 1; y[i] = g["home_pts"] - g["away_pts"]
+    R = np.diag([PRIOR] * k + [HOME_GAMES]).astype(float); m0 = np.r_[np.zeros(k), home0]
+    A = np.linalg.inv(X.T @ X + R); w = A @ (X.T @ y + R @ m0); res = y - X @ w
+    s2 = (res @ res + 20 * 12.0 ** 2) / (max(n - k * .6, 0) + 20)
+    return w, A * s2, s2 ** .5
+
+def win_prob(w, cov, sd, ix, g):
+    x = np.zeros(len(w)); x[ix[g["home"]]] = 1; x[ix[g["away"]]] = -1; x[-1] = 1
+    return float(norm.cdf(x @ w / np.sqrt(sd ** 2 + x @ cov @ x)))
+
+def odds(played, left, teams, model, seed=0):
+    w, cov, sd = model; rng = np.random.default_rng(seed); k = len(teams); ix = {t: i for i, t in enumerate(teams)}
+    W = np.zeros((SIMS, k)); M = np.zeros((SIMS, k)); now = {t: [0, 0, 0] for t in teams}
+    for g in played:
+        d = g["home_pts"] - g["away_pts"]; a, b = (g["home"], g["away"]) if d > 0 else (g["away"], g["home"])
+        now[a][0] += 1; now[b][1] += 1; now[g["home"]][2] += d; now[g["away"]][2] -= d
+    for t in teams: W[:, ix[t]] = now[t][0]; M[:, ix[t]] = now[t][2]
+    draw = rng.multivariate_normal(w, cov, SIMS)
+    for g in left:
+        h, a = ix[g["home"]], ix[g["away"]]; d = draw[:, h] - draw[:, a] + draw[:, k] + rng.normal(0, sd, SIMS)
+        W[:, h] += d > 0; W[:, a] += d <= 0; M[:, h] += d; M[:, a] -= d
+    place = (-(W * 1e5 + M)).argsort(1).argsort(1) + 1
+    return {t: dict(w=now[t][0], l=now[t][1], xw=W[:, ix[t]].mean(), t6=(place[:, ix[t]] <= 6).mean(), t10=(place[:, ix[t]] <= 10).mean()) for t in teams}
+
+# ---------- win probability inside a game ----------
+def feat(m, left): return np.c_[m / np.sqrt(left / 60 + .15), m / 40, np.sqrt(left / 2400)]
+
+def curves(con, season, games):
+    ev = collections.defaultdict(list)
+    for r in con.execute("select game,t,home_pts,away_pts from events where season=? order by game,t,seq", (season,)): ev[r[0]].append((r[1], r[2] - r[3]))
+    X, y, grid = [], [], np.arange(0, 2400, 30)
+    for g in games:
+        e = np.array(ev[g["game"]]); m = e[np.searchsorted(e[:, 0], grid, side="right") - 1, 1]
+        X.append(feat(m.astype(float), 2400.0 - grid)); y += [g["home_pts"] > g["away_pts"]] * len(grid)
+    model = LogisticRegression(C=10, fit_intercept=False, max_iter=500).fit(np.vstack(X), y); out = {}
+    for g in games:
+        e = np.array(ev[g["game"]]); t, m = e[:, 0], e[:, 1]; end = int(t.max()); won = g["home_pts"] > g["away_pts"]
+        move = np.diff(m) != 0; keep = np.r_[True, move] | np.r_[move, True]; t, m = t[keep], m[keep]      # last moment before each score too, so the clock counts
+        p = model.predict_proba(feat(m.astype(float), np.where(t < 2400, 2400.0 - t, end - t)))[:, 1]
+        live = t < end; wp = np.where(live, p if won else 1 - p, 1); i = int(wp.argmin()); behind = np.where(live, -m if won else m, 0)
+        pts = [[int(a), round(float(b), 3), int(c)] for a, b, c in zip(t, p, m)]
+        if pts[-1][0] < end: pts.append([end, float(won), int(m[-1])])
+        else: pts[-1][1] = float(won)
+        out[g["game"]] = dict(end=end, pts=pts, swing=float(np.abs(np.diff(p)).sum()), low=float(wp[i]), low_t=int(t[i]), low_m=int(behind[i]), down=int(max(behind.max(), 0)))
+    return out
+
+# ---------- shooting ----------
+def shooting(con, season):
+    s = pd.read_sql("select s.*,g.round from shots s join games g using(season,game) where season=?", con, params=(season,))
+    X = np.c_[np.hypot(s.x, s.y), np.abs(np.degrees(np.arctan2(s.x, s.y + 1e-6))), s.value, s.fastbreak, s.second_chance]; p = np.zeros(len(s))
+    for a, b in GroupKFold(6).split(X, groups=s.player):       # a player is never judged by a model that saw his own shots
+        p[b] = HistGradientBoostingClassifier(max_iter=120, learning_rate=.05, max_leaf_nodes=12, min_samples_leaf=80, l2_regularization=5, early_stopping=False, random_state=0).fit(X[a], s.made.iloc[a]).predict_proba(X[b])[:, 1]
+    s["pts"] = s.value * s.made; s["extra"] = s.pts - s.value * p
+    return s
+
+def shot_table(s, least, n):
+    t = s.groupby("player").agg(team=("team", "last"), n=("pts", "size"), pts=("pts", "sum"), v=("extra", "sum")).reset_index()
+    return t[t.n >= least].sort_values("v", ascending=False).head(n).to_dict("records")
+
+# ---------- who was on court ----------
+def on_court(con, season):
+    """Seconds and score margin with each player on court, rebuilt from substitutions."""
+    ev = collections.defaultdict(list); fives = collections.defaultdict(lambda: collections.defaultdict(set)); rows = []
+    for r in con.execute("select game,seq,t,type,team,player,home_pts,away_pts from events where season=? order by game,seq", (season,)): ev[r[0]].append(tuple(r)[2:])
+    for r in con.execute("select game,team,player from box where season=? and starter=1", (season,)): fives[r[0]][r[1]].add(r[2])
+    for g in con.execute("select * from games where season=? and played=1", (season,)).fetchall():
+        if g["game"] not in ev: continue
+        h, a, five = g["home"], g["away"], fives[g["game"]]; on = collections.defaultdict(lambda: [0, 0]); team = {}; t0 = ph = pa = 0
+        for t, typ, tm, pl, x, y in ev[g["game"]]:
+            if t > t0:
+                for q in (h, a):
+                    for p in five[q]: on[p][0] += t - t0; team[p] = q
+                t0 = t
+            d = (x - ph) - (y - pa); ph, pa = x, y
+            if d:
+                for q, sign in ((h, 1), (a, -1)):
+                    for p in five[q]: on[p][1] += sign * d; team[p] = q
+            if typ == "IN" and tm in five: five[tm].add(pl)
+            elif typ == "OUT" and tm in five: five[tm].discard(pl)
+        for p, (sec, d) in on.items(): rows.append((g["game"], g["round"], team[p], p, sec, d, t0, (ph - pa) * (1 if team[p] == h else -1)))
+    return pd.DataFrame(rows, columns="game round team player sec d gsec gd".split())
+
+def on_off(c, team_games, rnd, n):
+    """Margin per 40 minutes with a player minus without him. Counts only his club's games since he first played for it."""
+    first = c.groupby(["team", "player"]).game.min(); tg = team_games.set_index(["team", "game"]).sort_index(); out = []
+    for (tm, p), k in c.groupby(["team", "player"]):
+        every = tg.loc[tm]; every = every[every["round"] >= k["round"].min()]; sec, d = k.sec.sum(), k.d.sum(); rs, rd = every.gsec.sum() - sec, every.gd.sum() - d
+        if sec >= 60 * 10 * rnd and sec >= 60 * 13 * len(every) and rs >= 60 * 5 * len(every): out.append(dict(player=p, team=tm, min=sec / 60, on=d / sec * 2400, off=rd / rs * 2400, v=d / sec * 2400 - rd / rs * 2400))
+    return sorted(out, key=lambda r: -r["v"])[:n]
+
+# ---------- put it together ----------
+def report(con, season):
+    games = [dict(r) for r in con.execute("select * from games where season=? order by tip,game", (season,))]
+    stored = {r[0] for r in con.execute("select game from raw where season=? group by game having count(*)=3", (season,))}
+    done = [g for g in games if g["played"]]; full = [g for g in done if g["game"] in stored]
+    if len(full) < 20: raise SystemExit("Not enough games in the database yet. Wait until two or three rounds have been played.")
+    name = {}; [name.setdefault(g[s], g[s + "_name"]) for g in games for s in ("home", "away")]
+    who = dict(con.execute("select player,name from players").fetchall()); teams = sorted({g["home"] for g in games if g["phase"] == "RS"}); ix = {t: i for i, t in enumerate(teams)}
+    home0 = usual_home(con, season); cv = curves(con, season, full); sh = shooting(con, season); oc = on_court(con, season)
+    tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
+    box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
+    rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
+    rounds, prev, record, probs, scored = [], None, [], {}, set()
+    numbers = sorted({g["round"] for g in done})
+    for n in numbers:
+        # A postponed game only counts from the round being played when it finally happened, so nothing leaks backwards.
+        tips = sorted(g["tip"] for g in games if g["round"] == n); cut = (when(tips[len(tips) // 2]) + dt.timedelta(days=3)).isoformat()
+        upto = [g for g in done if g["round"] <= n and when(g["tip"]).isoformat() <= cut]; past = {g["game"] for g in upto}
+        for g in upto:
+            if g["game"] in probs and g["game"] not in scored:
+                scored.add(g["game"]); won = g["home_pts"] > g["away_pts"]; record.append(((probs[g["game"]] > .5) == won, won, probs[g["game"]]))
+        mine = [g for g in games if g["round"] == n]; model = rate(upto, teams, home0)
+        o = odds([g for g in upto if rs(g)], [g for g in games if rs(g) and g["game"] not in past], teams, model)
+        table = [dict(n=name[t], **{k: round(float(v), 3) for k, v in o[t].items()}, **({"d6": round(float(o[t]["t6"] - prev[t]["t6"]), 3)} if prev else {})) for t in sorted(teams, key=lambda t: (-o[t]["xw"], t))]
+        res = []
+        for g in mine:
+            r = dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"])
+            if g["game"] in probs: r["p"] = probs[g["game"]]
+            if g["played"]:
+                r.update(hs=g["home_pts"], as_=g["away_pts"])
+                if g["game"] in cv: r.update({k: cv[g["game"]][k] for k in ("end", "pts", "swing", "low", "low_t", "low_m", "down")})
+            res.append(r)
+        upcoming = [g for g in games if not (g["game"] in past) and g["round"] <= n + 1]
+        for g in upcoming:
+            if g["home"] in ix and g["away"] in ix: probs[g["game"]] = round(win_prob(*model, ix, g), 3)
+        nxt = [dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"], p=probs[g["game"]]) for g in upcoming if not g["played"] and g["game"] in probs]
+        s_n, s_all, c_all = sh[sh["round"] == n], sh[sh.game.isin(past)], oc[oc.game.isin(past)]; b = box[box["round"] == n].sort_values(["plus_minus", "seconds"], ascending=False).head(5)
+        rounds.append(dict(n=n, date=tips[len(tips) // 2], phase=mine[0]["phase"], total=len(mine), games=res, odds=table, next=nxt if len(nxt) else [],
+            hot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_n, 6, 5)],
+            pm=[label(r, "plus_minus", "seconds", "points") for r in b.to_dict("records")],
+            shot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_all, max(20, 6 * n), 8)],
+            onoff=[label(r, "min", "on", "off", "v") for r in on_off(c_all, tgames[tgames.game.isin(past)], n, 8)],
+            rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record))))
+        prev = o
+    ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)
+    if len(ps): print(f"Forecasts this season: {sum(r[0] for r in record)} of {len(ps)} winners picked, error {np.mean((ps - ys) ** 2):.3f} (a coin flip is 0.250)")
+    return dict(season=season, rounds=rounds)

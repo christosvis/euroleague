@@ -1,0 +1,45 @@
+# Data
+
+## Where it comes from
+
+No login is needed. `E2026` means the Euroleague season starting in 2026; EuroCup uses `U2026`.
+
+| Endpoint | Gives |
+|---|---|
+| `api-live.euroleague.net/v2/competitions/E/seasons/E2026/games?limit=1000` | Schedule, scores, attendance, arena, referees |
+| `live.euroleague.net/api/PlaybyPlay?gamecode=1&seasoncode=E2026` | Every event with the clock and score |
+| `live.euroleague.net/api/Points?...` | Every shot with its position |
+| `live.euroleague.net/api/Boxscore?...` | Players' lines, starters, minutes, plus-minus |
+| `live.euroleague.net/api/Header?...` | Live score, quarter, coaches. Not used yet. |
+| `api-live.euroleague.net/v3/competitions/E/statistics/players/advanced?seasonMode=Single&seasonCode=E2026&limit=600` | Season stats for players; `teams` works too. Not used yet. |
+
+Both hosts send `access-control-allow-origin: *` (checked December 2026), so a web page can read them straight from the visitor's browser.
+
+**Limits.** A few hundred quick requests lead to 429 replies, then a `retry-after` of nearly three minutes. One request every 1.1 seconds has worked for hundreds of requests in a row. Euroleague's terms for reusing the data have not been reviewed.
+
+## The database
+
+`euroleague.db` is SQLite. Everything is keyed by `season` and `game` (the API's game code).
+
+| Table | One row is | Notes |
+|---|---|---|
+| `games` | a game | `round`, `phase` (`RS`, `PI`, `PO`, `FF`), `played`, `tip` in UTC, `neutral` |
+| `events` | a play-by-play event | `t` is seconds since tip-off: 2400 is the end of regulation. The score is the running score. |
+| `shots` | a two or three-point attempt | `x`, `y` in centimetres with the hoop at 0,0. No free throws. |
+| `box` | a player in a game | `seconds`, `fga`, `plus_minus`, `starter` |
+| `players` | a player | Tidied name |
+| `raw` | an API reply, compressed | Rebuild the other tables from here instead of downloading again |
+
+Common event types: `2FGM` `2FGA` `3FGM` `3FGA` `FTM` `FTA` (made, missed), `AS` assist, `D` `O` rebounds, `TO` turnover, `ST` steal, `CM` foul, `RV` foul drawn, `IN` `OUT` substitutions, `TOUT` timeout, `BP` `EP` period start and end.
+
+`2FGA` in `events` means a miss, not an attempt. `box.fga` counts all attempts.
+
+## Known problems
+
+- Several events can share one second. Substitutions between two free throws are in feed order, which gives plus-minus matching the official figure for 99.3% of player-games.
+- Some clock values are blank. The parser reuses the last one in that period.
+- A few shots are placed on the wrong side of the three-point line: 8 of 25,000 in the first 19 rounds of 2026-27.
+- Players change clubs mid-season. Group by team and player, not only by player.
+- Early-season attendance can be 0 when unknown.
+- Every stored game passes four checks (`store.problems`): final score from the events, points from the box score, number of shots, and complete starting fives.
+- Results from 2006-07 on are known to load. Play-by-play and shots for past seasons have only been spot-checked.

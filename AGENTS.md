@@ -1,0 +1,59 @@
+# Instructions for agents
+
+This repo builds a static site about Euroleague basketball from a public API and publishes it on GitHub Pages. Read this file first, then the item you are building in [docs/PLAN.md](docs/PLAN.md).
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Fetch new games and rebuild | `uv run update.py` |
+| Rebuild without downloading | `uv run update.py --no-download` |
+| Load a past season | `uv run update.py --season 2025 --no-build` |
+| Tests | `uv run python -m unittest discover tests` |
+
+The site is written to `site/`. Open `site/index.html` directly; no server is needed.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `update.py` | The one command. Downloads, then builds. |
+| `euroleague/store.py` | API requests, parsing, checks, SQLite schema |
+| `euroleague/analyse.py` | Models and numbers for the matchday page |
+| `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
+| `pages/*.html` | One self-contained template per page |
+| `docs/DATA.md` | Endpoints, tables, known data problems |
+| `docs/METHODS.md` | How each number is made and how far to trust it |
+| `docs/PLAN.md` | What to build, in order, with a definition of done |
+
+## Building something from the plan
+
+1. Take the first item in the plan marked **Ready**, unless you were given another one. Check that no open pull request already covers it.
+2. Work on a branch named after the item, such as `scouting-sheet`.
+3. Put new analysis in its own module, such as `euroleague/scouting.py`. Reuse `analyse.py` functions; do not copy them.
+4. Add the template to `pages/` and one line to `PAGES` in `euroleague/build.py`. The menu updates itself.
+5. Test the model on games it has not seen, and write the result in `docs/METHODS.md`, good or bad.
+6. Run the tests, build the site, and look at the page at 390 px and 1100 px wide, in light and dark mode.
+7. Update the item's status in the plan in the same pull request. If you learned something about the data, add it to `docs/DATA.md`.
+
+Merging to `main` publishes the site. Open a pull request and let the owner merge it, unless they told you otherwise.
+
+## Rules
+
+- **Be gentle with the API.** Every request goes through `store.fetch`, one at a time, `GAP` seconds apart. Never download in parallel and never lower `GAP`: the API answers with 429 and blocks for minutes.
+- **Never commit data.** `euroleague.db` and `site/` are ignored on purpose. Do not commit raw API responses either.
+- **Never publish a half-loaded season.** `store.missing` lists finished games that are not stored. Check it before trusting any total.
+- **No leaks from the future.** A number shown for round 10 may only use what was known after round 10. Forecasts are made before the games they are scored on. The two exceptions are listed in `docs/METHODS.md`.
+- **Say how sure you are.** Compare every model with a simple baseline. Do not rank players on tiny samples; state the minimum used.
+- **Do not copy code** from `giasemidis/euroleague_api` (GPLv3 or a paid licence) or from the other repos listed in the plan, which had no licence file when checked in December 2026.
+- **No secrets.** The site is static and public, so nothing in a page or this repo is private. Anything that needs an API key needs the owner's decision first.
+- **No official logos, crests or player photos.** The rights are not ours.
+
+## Page conventions
+
+- One HTML file with its own CSS and JavaScript, and no framework. It must contain `<!--NAV-->` once and `/*DATA*/null` once; the build fills both in.
+- Escape names from the API before putting them in HTML (`esc` in `pages/matchday.html`).
+- Use the CSS variables at the top of `pages/matchday.html`: orange for the header, blue for data, orange for the contrast. Text is never coloured by series.
+- Show times in the visitor's time zone. Round dates in the data are UTC.
+- Write for a fan, not an analyst. Explain a measure in one plain sentence next to the chart.
+- Views worth linking to go in the address, such as `#round-12`.
