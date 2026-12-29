@@ -36,20 +36,12 @@ footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--sof
 <script>
 {
 const D=/*DATA*/null,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pct=x=>Math.round(x*100)+'%',tip=$('tip');
-const P=D.players,T=D.teams,Z=D.zones,S=[];
-for(const[rd,h,a,v]of D.games)for(let i=0;i<v.length;i+=3){const w=v[i+1],home=w&2;S.push({x:(v[i]%D.wide-100)*D.step,y:(Math.floor(v[i]/D.wide)-20)*D.step,m:w&1,z:w>>2,p:v[i+2],t:home?h:a,o:home?a:h,rd})}
-for(const s of S){s.v=Z[s.z][1];s.pts=s.m*s.v}
+/*COURT*/
 const show=(e,h)=>{tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,e.clientX+12))+'px';tip.style.top=Math.max(6,e.clientY-tip.offsetHeight-12)+'px'};
 for(const t of['pointermove','pointerdown'])document.addEventListener(t,e=>{const k=e.target.closest?.('[data-t]');if(k)show(e,k.dataset.t);else tip.style.display='none'});
 const st={team:-1,player:-1,side:'for',mode:'pps',kind:'all'};
 const kind=s=>st.kind==='all'||s.v==st.kind;
 const sum=a=>{const r={n:a.length,pts:0,z:Z.map(()=>[0,0])};for(const s of a){r.pts+=s.pts;r.z[s.z][0]++;r.z[s.z][1]+=s.pts}r.pps=r.n?r.pts/r.n:0;return r};
-// hexagons, flat side up, in centimetres
-const Q=3**.5,cell=(x,y,R)=>{const q=(Q/3*x-y/3)/R,r=2/3*y/R,s=-q-r;let a=Math.round(q),b=Math.round(r),c=Math.round(s);const i=Math.abs(a-q),j=Math.abs(b-r),k=Math.abs(c-s);if(i>j&&i>k)a=-b-c;else if(j>k)b=-a-c;return a+','+b};
-const bins=(a,R)=>{const m=new Map;for(const s of a){if(s.y>950)continue;const k=cell(s.x,s.y,R),b=m.get(k)||[0,0];b[0]++;b[1]+=s.pts;m.set(k,b)}return m};
-const hex=(x,y,r)=>[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i+Math.PI/6;return(x+r*Math.cos(a)).toFixed(0)+','+(y+r*Math.sin(a)).toFixed(0)}).join(' ');
-const PS=[.8,1,1.2,1.4],DS=[-.25,-.08,.08,.25],lv=(v,s)=>s.filter(x=>v>=x).length;
-const lines=`<g fill="none" stroke="var(--ink)" stroke-width="5" pointer-events="none"><path d="M-750 960V-157.5H750V960M-245 -157.5V422.5H245V-157.5M-180 422.5A180 180 0 0 0 180 422.5M-660 -157.5V141.7A675 675 0 0 0 660 141.7V-157.5M-125 0A125 125 0 0 0 125 0M-90 -37.5H90"/><circle r="22.5"/></g>`;
 const draw=()=>{
 const pl=st.player>=0,tm=st.team>=0&&!pl,who=pl?P[st.player][1]:tm?T[st.team][1]:'Euroleague',league=!pl&&!tm;
 if(league&&st.mode==='diff'||!pl&&st.mode==='dots')st.mode='pps';
@@ -65,10 +57,9 @@ const ex=pl?P[st.player][3]:null;$('figs').innerHTML=[[me.n.toLocaleString('en-G
 // map. Turned half a circle from the feed (x to -x) so that left and right stay true with the hoop on top.
 const R=pl?80:tm?66:52,few=pl?4:tm?8:10,c=$('court');c.setAttribute('viewBox','-825 -170 1650 1135');c.setAttribute('aria-label',`Shot map for ${who}. The table by area gives the same information in numbers.`);let o='';
 if(st.mode==='dots')o=[...mine].sort((a,b)=>a.m-b.m).filter(s=>s.y<=950).map(s=>`<circle cx="${-s.x}" cy="${s.y}" r="13" fill="${s.m?'var(--c1)':'var(--bg)'}" fill-opacity="${s.m?.85:.6}" stroke="${s.m?'var(--bg)':'var(--c2)'}" stroke-width="4" data-t="${s.m?'Made':'Missed'} ${s.v===3?'three':'two'}, round ${s.rd}<br>${s.t===P[s.p][2]?'':esc(T[s.t][1])+' '}against ${esc(T[s.o][1])}"/>`).join('');
-else{const b=bins(mine,R),l=league?b:bins(all,R),ns=[...b.values()].map(v=>v[0]).sort((x,y)=>x-y),big=Math.max(few*1.5,ns[Math.floor(ns.length*.85)]||1);
-for(const[k,[n,pts]]of b){if(league&&n<3)continue;const[a,r]=k.split(',').map(Number),x=-R*Q*(a+r/2),y=R*1.5*r,v=pts/n,L=l.get(k),d=v-L[1]/L[0],ok=n>=few;o+=`<polygon points="${hex(x,y,R*.94*Math.min(1,.32+.68*Math.sqrt(n/big)))}" fill="var(--${!ok?'few':st.mode==='diff'?'d'+lv(d,DS):'p'+lv(v,PS)})" data-t="${n} shot${n===1?'':'s'}, ${v.toFixed(2)} points each${league?'':`<br>League from here: ${(L[1]/L[0]).toFixed(2)}`}${ok?'':'<br>Too few shots to judge'}"/>`}}
+else o=hexMap(mine,league?null:all,R,few,st.mode==='diff');
 c.innerHTML=o+lines;const sw=(c,l,r)=>`<span><i class="${r||''}" style="background:${c}"></i>${l}</span>`;
-$('key').innerHTML=st.mode==='dots'?sw('var(--c1)','Made','o')+`<span><i class="o" style="border:2px solid var(--c2)"></i>Missed</span>`:(st.mode==='diff'?'<b>Points per shot against the league from the same spot</b>'+['0.25+ lower','lower','about the same','higher','0.25+ higher'].map((l,i)=>sw(`var(--d${i})`,l)).join(''):'<b>Points per shot</b>'+['under 0.8','0.8 to 1.0','1.0 to 1.2','1.2 to 1.4','over 1.4'].map((l,i)=>sw(`var(--p${i})`,l)).join(''))+sw('var(--few)',`fewer than ${few} shots`)+'<span class="mut">Bigger means more shots</span>';
+$('key').innerHTML=st.mode==='dots'?sw('var(--c1)','Made','o')+`<span><i class="o" style="border:2px solid var(--c2)"></i>Missed</span>`:(st.mode==='diff'?'<b>Points per shot against the league from the same spot</b>'+['0.25+ lower (−)','lower (−)','about the same','higher','0.25+ higher'].map((l,i)=>sw(`var(--d${i})`,l)).join(''):'<b>Points per shot</b>'+['under 0.8','0.8 to 1.0','1.0 to 1.2','1.2 to 1.4','over 1.4'].map((l,i)=>sw(`var(--p${i})`,l)).join(''))+sw('var(--few)',`fewer than ${few} shots`)+'<span class="mut">Bigger means more shots</span>';
 $('zones').innerHTML=`<table><tr><th>Area</th><th class="r">Shots</th><th class="r">Share</th><th class="r">Points per shot</th></tr>${Z.map((z,i)=>{const[n,p]=me.z[i],[ln,lp]=lg.z[i];if(!ln)return'';return`<tr><td>${z[0]}</td><td class="r">${n.toLocaleString('en-GB')}</td><td class="r">${me.n?pct(n/me.n):'–'}${league?'':`<small>league ${pct(ln/lg.n)}</small>`}</td><td class="r">${n?(p/n).toFixed(2):'–'}${league?'':`<small>league ${(lp/ln).toFixed(2)}</small>`}</td></tr>`}).join('')}</table>`;
 // who else to look at
 if(pl)$('list').innerHTML='';else{const by=new Map;for(const s of mine){const k=tm&&st.side==='for'?s.p:s.t;if(tm&&st.side==='against')continue;const b=by.get(k)||[0,0];b[0]++;b[1]+=s.pts;by.set(k,b)}

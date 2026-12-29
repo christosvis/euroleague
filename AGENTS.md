@@ -21,8 +21,10 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/store.py` | API requests, parsing, checks, SQLite schema |
 | `euroleague/analyse.py` | Models and numbers for the matchday page |
 | `euroleague/shotmaps.py` | Shot areas and the packed shots for the shot maps page |
+| `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
-| `pages/*.html` | One self-contained template per page |
+| `pages/*.html` | One template per page |
+| `pages/court.js` | Court, hexagons and shot unpacking, shared by pages with a map |
 | `docs/DATA.md` | Endpoints, tables, known data problems |
 | `docs/METHODS.md` | How each number is made and how far to trust it |
 | `docs/PLAN.md` | What to build, in order, with a definition of done |
@@ -53,7 +55,8 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 
 ## Page conventions
 
-- One HTML file with its own CSS and JavaScript, and no framework. It must contain `<!--NAV-->` once and `/*DATA*/null` once; the build fills both in.
+- One HTML file with its own CSS and JavaScript, and no framework. It must contain `<!--NAV-->` once and `/*DATA*/null` once; the build fills both in. A page that draws a court also has `/*COURT*/`, which the build replaces with `pages/court.js`.
+- If you change the scouting sheet, print a few teams to PDF. Each must stay on one page, on A4 and US Letter.
 - Escape names from the API before putting them in HTML (`esc` in `pages/matchday.html`).
 - Use the CSS variables at the top of `pages/matchday.html`: orange for the header, blue for data, orange for the contrast. Text is never coloured by series.
 - Show times in the visitor's time zone. Round dates in the data are UTC.

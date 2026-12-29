@@ -2,7 +2,7 @@
 import datetime as dt, io, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, shotmaps, store
+from euroleague import analyse, build, scouting, shotmaps, store
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -43,6 +43,21 @@ class T(unittest.TestCase):
         busy = urllib.error.HTTPError("u", 429, "", {"retry-after": "167"}, None); ok = mock.MagicMock(); ok.__enter__.return_value = io.BytesIO(b"{}")
         with mock.patch("urllib.request.urlopen", side_effect=[busy, ok]), mock.patch("time.sleep") as z: self.assertEqual(store.fetch("http://x"), {})
         self.assertIn(mock.call(169), z.call_args_list)
+    def test_scouting_rates_mirror(self):
+        base = dict.fromkeys(scouting.STATS, 0)
+        a = base | dict(game=1, team="A", m2=20, a2=40, m3=10, a3=20, fm=10, fa=10, orb=10, drb=20, to=10, pts=80); b = base | dict(game=1, team="B", m2=15, a2=40, m3=5, a3=20, fm=15, fa=20, orb=10, drb=20, to=12, pts=60)
+        off, dfn, pace, league, _ = scouting.team_rates(pd.DataFrame([a, b]), {1: 40.0})
+        self.assertAlmostEqual(off.efg["A"], 35 / 60); self.assertAlmostEqual(off.orb["A"], 10 / 30); self.assertAlmostEqual(pace["A"], (64.4 + 70.8) / 2)
+        for k in off: self.assertAlmostEqual(off[k]["A"], dfn[k]["B"]); self.assertAlmostEqual(off[k]["B"], dfn[k]["A"])
+    def test_close_minutes(self):
+        con = store.connect(":memory:"); cols = "season,game,round,phase,played,home,away,home_pts,away_pts"
+        con.execute(f"insert into games({cols}) values(1,1,1,'RS',1,'H','A',72,70)")
+        con.executemany("insert into box(season,game,team,player,starter) values(1,1,?,?,1)", [("H", "h1"), ("A", "a1")])
+        rows = [(0, "BP", "", "", 0, 0), (2000, "2FGM", "H", "h1", 70, 60), (2160, "3FGM", "A", "a1", 70, 66), (2200, "OUT", "H", "h1", 70, 66), (2200, "IN", "H", "h2", 70, 66), (2280, "3FGA", "H", "h2", 70, 66), (2300, "2FGM", "H", "h2", 72, 66), (2400, "EG", "", "", 72, 66)]
+        con.executemany("insert into events(season,game,seq,t,type,team,player,home_pts,away_pts) values(1,1,?,?,?,?,?,?,?)", [(i, *r) for i, r in enumerate(rows)])
+        who, team, games = scouting.closing(con, 1)
+        self.assertEqual(team["H"], [140, 2]); self.assertEqual(team["A"], [140, -2])        # close from 2160, when it became 4, to 2300, when it became 6
+        self.assertEqual(who["H", "h1"], [40, 0]); self.assertEqual(who["H", "h2"], [100, 2]); self.assertEqual(games["H"], {1})
     def test_names(self):
         for raw, want in (("LAWSON, A.J.", "A.J. Lawson"), ("MILLER-MCINTYRE, CODI", "Codi Miller-McIntyre"), ("BRISSETT, O'SHAE J", "O'Shae J Brissett"), ("SMITH JR, NICK", "Nick Smith Jr."), ("SHORTS, TJ", "TJ Shorts"), ("BALDWIN IV, WADE", "Wade Baldwin IV")):
             self.assertEqual(store.nice(raw), want); self.assertEqual(store.tidy(want), want)
