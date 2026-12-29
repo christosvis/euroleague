@@ -45,12 +45,28 @@ def odds(played, left, teams, model, seed=0):
     place = (-(W * 1e5 + M)).argsort(1).argsort(1) + 1
     return {t: dict(w=now[t][0], l=now[t][1], xw=W[:, ix[t]].mean(), t6=(place[:, ix[t]] <= 6).mean(), t10=(place[:, ix[t]] <= 10).mean()) for t in teams}
 
+# ---------- play-by-play with a score that can be trusted ----------
+POINTS = {"2FGM": 2, "3FGM": 3, "FTM": 1}
+
+@functools.lru_cache(maxsize=2)
+def plays(con, season):
+    """{game: [(seq, t, type, team, player, home points, away points)]}, with the score counted from the baskets.
+    The feed's own running score is briefly wrong in a few games. It is used only if the baskets do not add up to the final score."""
+    final = {r[0]: tuple(r)[1:] for r in con.execute("select game,home,away,home_pts,away_pts from games where season=?", (season,))}; feed = collections.defaultdict(list); out = {}
+    for r in con.execute("select game,seq,t,type,team,player,home_pts,away_pts from events where season=? order by game,seq", (season,)): feed[r[0]].append(tuple(r)[1:])
+    for g, rows in feed.items():
+        home, away, *score = final[g]; h = a = 0; counted = []
+        for seq, t, typ, tm, pl, _, _ in rows:
+            p = POINTS.get(typ, 0); h += p * (tm == home); a += p * (tm == away); counted.append((seq, t, typ, tm, pl, h, a))
+        if [h, a] != score: print(f"  CHECK: the baskets in game {g} add up to {h}-{a}, not {score[0]}-{score[1]}; using the feed's running score")
+        out[g] = counted if [h, a] == score else rows
+    return out
+
 # ---------- win probability inside a game ----------
 def feat(m, left): return np.c_[m / np.sqrt(left / 60 + .15), m / 40, np.sqrt(left / 2400)]
 
 def curves(con, season, games):
-    ev = collections.defaultdict(list)
-    for r in con.execute("select game,t,home_pts,away_pts from events where season=? order by game,t,seq", (season,)): ev[r[0]].append((r[1], r[2] - r[3]))
+    ev = {g: [(t, h - a) for _, t, _, _, _, h, a in sorted(rows, key=lambda r: (r[1], r[0]))] for g, rows in plays(con, season).items()}
     X, y, grid = [], [], np.arange(0, 2400, 30)
     for g in games:
         e = np.array(ev[g["game"]]); m = e[np.searchsorted(e[:, 0], grid, side="right") - 1, 1]
@@ -90,8 +106,7 @@ def shot_table(s, least, n):
 # ---------- who was on court ----------
 def walk(con, season):
     """Every event in order as (game, seq, type, team, player, from, to, home margin before it, change it makes, {team: players on court}). Substitutions apply after their own event."""
-    ev = collections.defaultdict(list); fives = collections.defaultdict(lambda: collections.defaultdict(set))
-    for r in con.execute("select game,seq,t,type,team,player,home_pts,away_pts from events where season=? order by game,seq", (season,)): ev[r[0]].append(tuple(r)[1:])
+    ev = plays(con, season); fives = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in con.execute("select game,team,player from box where season=? and starter=1", (season,)): fives[r[0]][r[1]].add(r[2])
     for g in con.execute("select * from games where season=? and played=1", (season,)).fetchall():
         if g["game"] not in ev: continue

@@ -49,6 +49,15 @@ class T(unittest.TestCase):
         off, dfn, pace, league, _ = scouting.team_rates(pd.DataFrame([a, b]), {1: 40.0})
         self.assertAlmostEqual(off.efg["A"], 35 / 60); self.assertAlmostEqual(off.orb["A"], 10 / 30); self.assertAlmostEqual(pace["A"], (64.4 + 70.8) / 2)
         for k in off: self.assertAlmostEqual(off[k]["A"], dfn[k]["B"]); self.assertAlmostEqual(off[k]["B"], dfn[k]["A"])
+    def test_score_is_counted_from_baskets(self):
+        con = store.connect(":memory:")
+        for g, final in ((1, (3, 2)), (2, (9, 9))):
+            con.execute("insert into games(season,game,round,phase,played,home,away,home_pts,away_pts) values(1,?,1,'RS',1,'H','A',?,?)", (g, *final))
+            con.executemany("insert into events(season,game,seq,t,type,team,player,home_pts,away_pts) values(1,?,?,?,?,?,'p',?,?)", [(g, 0, 5, "3FGM", "H", 0, 3), (g, 1, 9, "2FGA", "H", 0, 3), (g, 2, 12, "2FGM", "A", 3, 2)])
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out): p = analyse.plays(con, 1)
+        self.assertEqual([r[5:] for r in p[1]], [(3, 0), (3, 0), (3, 2)])       # the feed had the three on the wrong side
+        self.assertEqual([r[5:] for r in p[2]], [(0, 3), (0, 3), (3, 2)]); self.assertIn("game 2", out.getvalue())
     def test_lineup_counts(self):
         con = store.connect(":memory:")
         con.execute("insert into games(season,game,round,phase,played,home,away,home_pts,away_pts) values(1,1,1,'RS',1,'H','A',3,2)")
