@@ -8,15 +8,15 @@ What is built, what comes next, and what "done" means for each. Items are in the
 |---|---|---|---|
 | 0 | Matchday page | Page | Done |
 | 1 | Past seasons in the database | Groundwork | Ready |
-| 2 | Shot maps | Page | Ready |
-| 3 | Opponent scouting sheet | Page | Waiting for 2 |
+| 2 | Shot maps | Page | Done |
+| 3 | Opponent scouting sheet | Page | Ready |
 | 4 | Lineup explorer | Page | Ready |
 | 5 | Live game page | Page | Ready |
 | 6 | Similar player finder | Page | Waiting for 1 |
 | 7 | Automatic round recap | Text | Ready |
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
-| 10 | Shot map posters | Print | Waiting for 2 |
+| 10 | Shot map posters | Print | Owner |
 | Q1 to Q9 | Questions worth asking | Articles | See below |
 
 ## 0. Matchday page
@@ -38,10 +38,14 @@ Several items below need more than one season.
 
 ## 2. Shot maps
 
-- **Shows:** a half court of hexagons, size for number of shots and colour for points per shot, for the league, any team, any player, and what a team allows.
-- **Data:** `shots`. Distances are in centimetres from the hoop.
-- **Watch for:** grey out spots with few shots. Compare with the league at the same spot. Keep the page under about 2 MB; load teams as separate files if needed.
-- **Done when:** a team or player can be linked to directly, and zone totals match the box scores.
+Live at https://christosvis.github.io/euroleague/shots.html, for the league, every team (shots taken and allowed) and every player. Link to a view with `#team-OLY`, `#team-OLY-allowed` or `#player-P003469`.
+
+For item 3, reuse `shotmaps.zone` and `shotmaps.ZONES` for the five shooting areas, and the map drawing in `pages/shots.html`.
+
+Left to do:
+
+- [ ] Check left and right against video of one game. The map follows the feed, which has not been verified.
+- [ ] Move the court drawing into a shared file once a second page needs it.
 
 ## 3. Opponent scouting sheet
 

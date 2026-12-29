@@ -10,8 +10,13 @@ def matchday(con, season):
     from . import analyse
     return analyse.report(con, season)
 
+def shots(con, season):
+    from . import shotmaps
+    return shotmaps.report(con, season)
+
 # file in site/, name in the menu, template in pages/, function(con, season) -> dict
-PAGES = [("index.html", "Matchday", "matchday.html", matchday)]
+PAGES = [("index.html", "Matchday", "matchday.html", matchday),
+         ("shots.html", "Shot maps", "shots.html", shots)]
 
 def nav(current):
     links = [f'<a href="{"./" if f == "index.html" else f}"{" aria-current=page" if f == current else ""}>{t}</a>' for f, t, _, _ in PAGES]
@@ -24,6 +29,6 @@ def build(con, season):
         html = (ROOT / "pages" / template).read_text(encoding="utf-8")
         for mark in ("/*DATA*/null", "<!--NAV-->"):
             if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
-        body = json.dumps(data(con, season) | common, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
+        body = json.dumps(common | data(con, season), separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
         tmp = SITE / (file + ".tmp"); tmp.write_text(html.replace("<!--NAV-->", nav(file)).replace("/*DATA*/null", body), encoding="utf-8"); os.replace(tmp, SITE / file)
         print(f"Built site/{file}")

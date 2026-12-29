@@ -55,14 +55,22 @@ def save_games(con, season, data):
         con.execute("delete from games where season=?", (season,))
         con.executemany(f"insert into games values({','.join('?' * 14)})", rows)
 
+def tidy(name):
+    """Capitals inside names: A.J., Miller-McIntyre, O'Shae. Safe to apply twice."""
+    name = re.sub(r"(?<=[.\-'’])[a-z](?=[a-z.])", lambda m: m[0].upper(), name)
+    name = re.sub(r"\bJr\b\.?", "Jr.", name, flags=re.I)
+    return re.sub(r"\bMc([a-z])", lambda m: "Mc" + m[1].upper(), name)
+
+def names(con): return {p: tidy(n) for p, n in con.execute("select player,name from players")}
+
 def nice(s):
     s = re.sub(r"\s+", " ", s or "").strip()
-    fix = {"Leday": "LeDay", "Horton Tucker": "Horton-Tucker", "Mccormack": "McCormack"}
+    fix = {"Leday": "LeDay", "Horton Tucker": "Horton-Tucker"}
     cap = lambda w: " ".join(z if re.fullmatch(r"I+|IV|JR", z) else z.upper() if re.fullmatch(r"[TDCPJA]J", z) else z.capitalize() for z in w.split())
     p = [x.strip() for x in s.split(",")]
     out = f"{cap(p[1])} {cap(p[0])}" if len(p) > 1 else cap(s)
     for a, b in fix.items(): out = out.replace(a, b)
-    return out
+    return tidy(out)
 
 def parse_events(d):
     ev, h, a, ot = [], 0, 0, 0

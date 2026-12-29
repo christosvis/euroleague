@@ -1,11 +1,11 @@
 """Everything the matchday page shows, worked out from the database."""
-import collections, datetime as dt, warnings
+import collections, datetime as dt, functools, warnings
 import numpy as np, pandas as pd
 from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
-from .store import when
+from .store import names, when
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 SIMS = 10000
@@ -68,9 +68,16 @@ def curves(con, season, games):
     return out
 
 # ---------- shooting ----------
+SHOT_FEATURES = ("distance", "angle", "value")
+
+def shot_features(s):
+    """Only what is known before the shot goes in. The feed's fast-break and second-chance flags are set on made shots only, so they give the answer away."""
+    return np.c_[np.hypot(s.x, s.y), np.abs(np.degrees(np.arctan2(s.x, s.y + 1e-6))), s.value]
+
+@functools.lru_cache(maxsize=2)      # two pages use it
 def shooting(con, season):
     s = pd.read_sql("select s.*,g.round from shots s join games g using(season,game) where season=?", con, params=(season,))
-    X = np.c_[np.hypot(s.x, s.y), np.abs(np.degrees(np.arctan2(s.x, s.y + 1e-6))), s.value, s.fastbreak, s.second_chance]; p = np.zeros(len(s))
+    X = shot_features(s); p = np.zeros(len(s))
     for a, b in GroupKFold(6).split(X, groups=s.player):       # a player is never judged by a model that saw his own shots
         p[b] = HistGradientBoostingClassifier(max_iter=120, learning_rate=.05, max_leaf_nodes=12, min_samples_leaf=80, l2_regularization=5, early_stopping=False, random_state=0).fit(X[a], s.made.iloc[a]).predict_proba(X[b])[:, 1]
     s["pts"] = s.value * s.made; s["extra"] = s.pts - s.value * p
@@ -118,7 +125,7 @@ def report(con, season):
     done = [g for g in games if g["played"]]; full = [g for g in done if g["game"] in stored]
     if len(full) < 20: raise SystemExit("Not enough games in the database yet. Wait until two or three rounds have been played.")
     name = {}; [name.setdefault(g[s], g[s + "_name"]) for g in games for s in ("home", "away")]
-    who = dict(con.execute("select player,name from players").fetchall()); teams = sorted({g["home"] for g in games if g["phase"] == "RS"}); ix = {t: i for i, t in enumerate(teams)}
+    who = names(con); teams = sorted({g["home"] for g in games if g["phase"] == "RS"}); ix = {t: i for i, t in enumerate(teams)}
     home0 = usual_home(con, season); cv = curves(con, season, full); sh = shooting(con, season); oc = on_court(con, season)
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
