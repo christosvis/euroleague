@@ -52,7 +52,7 @@ def closing(con, season):
             team[tm][0] += sec; team[tm][1] += d if tm == g["home"] else -d
             if sec: games[tm].add(g["game"])
             for p in ps: who[tm, p][0] += sec
-    e = pd.read_sql("select game,seq,t,type,team,player,home_pts-away_pts m from events where season=? order by game,seq", con, params=(season,))
+    e = pd.DataFrame([(g, t, typ, tm, pl, h - a) for g, rows in analyse.plays(con, season).items() for _, t, typ, tm, pl, h, a in rows], columns="game t type team player m".split())
     e["before"] = e.groupby("game").m.shift(fill_value=0)
     for r in e[(e.t >= LATE) & (e.before.abs() <= CLOSE) & e.type.isin(["2FGM", "2FGA", "3FGM", "3FGA"])].itertuples(): who[r.team, r.player][1] += 1
     return who, team, games

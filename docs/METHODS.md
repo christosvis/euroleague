@@ -10,7 +10,7 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 | In-game win chance | Logistic regression on margin, time left and home court, fitted on this season | On unseen games the error is 0.155, against 0.248 for a constant. Least reliable in the final seconds. Ignores which team is stronger. |
 | Points above expected | Points minus what an average player gets from the same distance and angle. Players are never judged by a model that saw their own shots. | One half of a season barely predicts the other (correlation 0.20, 82 players). Shot selection is steadier (0.64). Cannot see defenders. |
 | Shot areas | Rim within 1.25 m, short twos within 3 m, mid-range beyond that, corner threes up to 1.475 m out from hoop level, non-corner threes the rest | Totals match the database for all 20 teams, both directions, and all 311 players. On maps, spots under 10 shots (league), 8 (team) or 4 (player) are grey. |
-| On-court difference | Team margin per 40 minutes with a player minus without him | Lineups match official plus-minus in 99.3% of player-games. Teammates affect it heavily. |
+| On-court difference | Team margin per 40 minutes with a player minus without him | Lineups match official plus-minus in 99.1% of player-games, and the lineup explorer in all of them. Teammates affect it heavily. |
 
 ## Scouting sheet
 
@@ -33,6 +33,8 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 ## Corrections
 
 - **29 December 2026, points above expected.** The model first used the feed's fast-break and second-chance flags. Those are only set on made shots, so the model partly knew the result. Season totals were wrong by up to about 19 points for a player. The flags are no longer used, and a test guards against it.
+
+- **29 December 2026, running score.** The matchday page and scouting sheets used the feed's running score, which is early by a few points in 3 games. All pages now count the baskets. Eight on-court figures on the scouting sheets moved, all by less than one point, and win chances by at most 0.1 percentage points.
 
 ## Known shortcuts
 

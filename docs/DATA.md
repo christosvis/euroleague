@@ -24,7 +24,7 @@ Both hosts send `access-control-allow-origin: *` (checked December 2026), so a w
 | Table | One row is | Notes |
 |---|---|---|
 | `games` | a game | `round`, `phase` (`RS`, `PI`, `PO`, `FF`), `played`, `tip` in UTC, `neutral` |
-| `events` | a play-by-play event | `t` is seconds since tip-off: 2400 is the end of regulation. The score is the running score. |
+| `events` | a play-by-play event | `t` is seconds since tip-off: 2400 is the end of regulation. The score is the feed's running score; use `analyse.plays` for one counted from the baskets. |
 | `shots` | a two or three-point attempt | `x`, `y` in centimetres with the hoop at 0,0. No free throws. |
 | `box` | a player in a game | `seconds`, `fga`, `plus_minus`, `starter` |
 | `players` | a player | Tidied name |
@@ -37,12 +37,12 @@ Common event types: `2FGM` `2FGA` `3FGM` `3FGA` `FTM` `FTA` (made, missed), `AS`
 ## Known problems
 
 - **`shots.fastbreak` and `shots.second_chance` are set only on made shots** (3,195 of 3,195 in the first 191 games of 2026-27). Never use them to predict or judge a shot, or to compute a shooting percentage. They are fine for counting points scored that way.
-- Several events can share one second. Substitutions between two free throws are in feed order, which gives plus-minus matching the official figure for 99.3% of player-games.
+- Several events can share one second. Substitutions between two free throws are in feed order, which gives plus-minus matching the official figure for 99.1% of player-games.
 - Some clock values are blank. The parser reuses the last one in that period.
 - A few shots are placed on the wrong side of the three-point line: 8 of 25,000 in the first 19 rounds of 2026-27.
 - Which side is left and which is right in `x` has not been checked against video. Pages turn the court half a circle (x to -x, hoop on top), never mirror it.
 - `shots.seq` and `events.seq` are each feed's own order and do not match. To join a shot to its play, use `NUM_ANOT` in Points and `NUMBEROFPLAY` in PlaybyPlay (see `lineups.areas`). It joined 25,113 of 25,113 shots. The two feeds' clocks differ for 2.6% of them.
-- The running score in the play-by-play is briefly out of step with the baskets in 3 of the first 191 games of 2026-27 (games 4, 125 and 150). Final scores are right. Count baskets when a point matters.
+- The feed's running score credits some points before they are scored in 3 of the first 191 games of 2026-27 (games 4, 125 and 150). Final scores are right. Always read the play-by-play through `analyse.plays`, which counts the baskets and falls back to the feed, with a CHECK message, if they do not add up to the final score. The official plus-minus follows the feed's running score there, so ours differs from it in 8 more player-games.
 - Players change clubs mid-season. Group by team and player, not only by player.
 - Early-season attendance can be 0 when unknown.
 - Every stored game passes four checks (`store.problems`): final score from the events, points from the box score, number of shots, and complete starting fives.
