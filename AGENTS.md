@@ -22,6 +22,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/analyse.py` | Models and numbers for the matchday page |
 | `euroleague/shotmaps.py` | Shot areas and the packed shots for the shot maps page |
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
+| `euroleague/lineups.py` | Counts for every five on court, for the lineup explorer |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
 | `pages/*.html` | One template per page |
 | `pages/court.js` | Court, hexagons and shot unpacking, shared by pages with a map |

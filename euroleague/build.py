@@ -18,10 +18,15 @@ def scout(con, season):
     from . import scouting
     return scouting.report(con, season)
 
+def lineups(con, season):
+    from . import lineups
+    return lineups.report(con, season)
+
 # file in site/, name in the menu, template in pages/, function(con, season) -> dict
 PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("shots.html", "Shot maps", "shots.html", shots),
-         ("scout.html", "Scouting", "scout.html", scout)]
+         ("scout.html", "Scouting", "scout.html", scout),
+         ("lineups.html", "Lineups", "lineups.html", lineups)]
 
 def nav(current):
     links = [f'<a href="{"./" if f == "index.html" else f}"{" aria-current=page" if f == current else ""}>{t}</a>' for f, t, _, _ in PAGES]

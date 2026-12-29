@@ -88,20 +88,24 @@ def shot_table(s, least, n):
     return t[t.n >= least].sort_values("v", ascending=False).head(n).to_dict("records")
 
 # ---------- who was on court ----------
-def stints(con, season):
-    """Every stretch of play as (game, from, to, home margin during it, change at its end, {team: players on court}), rebuilt from substitutions."""
+def walk(con, season):
+    """Every event in order as (game, seq, type, team, player, from, to, home margin before it, change it makes, {team: players on court}). Substitutions apply after their own event."""
     ev = collections.defaultdict(list); fives = collections.defaultdict(lambda: collections.defaultdict(set))
-    for r in con.execute("select game,seq,t,type,team,player,home_pts,away_pts from events where season=? order by game,seq", (season,)): ev[r[0]].append(tuple(r)[2:])
+    for r in con.execute("select game,seq,t,type,team,player,home_pts,away_pts from events where season=? order by game,seq", (season,)): ev[r[0]].append(tuple(r)[1:])
     for r in con.execute("select game,team,player from box where season=? and starter=1", (season,)): fives[r[0]][r[1]].add(r[2])
     for g in con.execute("select * from games where season=? and played=1", (season,)).fetchall():
         if g["game"] not in ev: continue
         five = {g["home"]: fives[g["game"]][g["home"]], g["away"]: fives[g["game"]][g["away"]]}; t0 = m = 0
-        for t, typ, tm, pl, x, y in ev[g["game"]]:
-            d = x - y - m
-            if t > t0 or d: yield g, t0, max(t, t0), m, d, five
+        for seq, t, typ, tm, pl, x, y in ev[g["game"]]:
+            d = x - y - m; yield g, seq, typ, tm, pl, t0, max(t, t0), m, d, five
             t0 = max(t, t0); m += d
             if typ == "IN" and tm in five: five[tm].add(pl)
             elif typ == "OUT" and tm in five: five[tm].discard(pl)
+
+def stints(con, season):
+    """The stretches of play in walk: only the moments when time passes or the score changes."""
+    for g, _, _, _, _, a, b, m, d, five in walk(con, season):
+        if b > a or d: yield g, a, b, m, d, five
 
 def on_court(con, season):
     """Seconds and score margin with each player on court."""

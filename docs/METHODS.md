@@ -22,6 +22,14 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 | Close games | Margin of five or less in the last five minutes or overtime. Minutes, shots and margin count only while it is that close. | Minutes match a second-by-second recount within 5 seconds. About 20 to 60 minutes per team by round 20, so a small sample. |
 | Most used players | Top ten by total minutes for the club, leaving out players whose latest game was for another club | Injuries are not in the data; "played in last 5" is the only hint |
 
+## Lineup explorer
+
+| Number | How it is made | Check |
+|---|---|---|
+| Counts on court | Every play is credited to the ten players on court at that moment, in feed order | Team totals match the official box scores for all 20 teams, both sides. For all 2,380 pairs, the four on/off combinations add up to the team's total. |
+| Luck | 1.96 × the spread of the margin per possession between short stretches ÷ √possessions | Between even and odd games, 596 pairs with 100 minutes differed by less than their luck range 96% of the time (target 95%) |
+| Points difference per 100 possessions | Not adjusted for opponents, teammates or games already decided | Even games barely predict odd games: correlation 0.21 for pairs and 0.27 for single players. Do not rank. |
+
 ## Corrections
 
 - **29 December 2026, points above expected.** The model first used the feed's fast-break and second-chance flags. Those are only set on made shots, so the model partly knew the result. Season totals were wrong by up to about 19 points for a player. The flags are no longer used, and a test guards against it.
