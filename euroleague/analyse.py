@@ -38,7 +38,7 @@ def odds(played, left, teams, model, seed=0):
         d = g["home_pts"] - g["away_pts"]; a, b = (g["home"], g["away"]) if d > 0 else (g["away"], g["home"])
         now[a][0] += 1; now[b][1] += 1; now[g["home"]][2] += d; now[g["away"]][2] -= d
     for t in teams: W[:, ix[t]] = now[t][0]; M[:, ix[t]] = now[t][2]
-    draw = rng.multivariate_normal(w, cov, SIMS)
+    draw = rng.multivariate_normal(w, cov, SIMS, method="cholesky")       # the default method gives different draws on different machines
     for g in left:
         h, a = ix[g["home"]], ix[g["away"]]; d = draw[:, h] - draw[:, a] + draw[:, k] + rng.normal(0, sd, SIMS)
         W[:, h] += d > 0; W[:, a] += d <= 0; M[:, h] += d; M[:, a] -= d
