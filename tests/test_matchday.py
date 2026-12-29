@@ -2,7 +2,7 @@
 import datetime as dt, io, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, store
+from euroleague import analyse, build, shotmaps, store
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -43,6 +43,9 @@ class T(unittest.TestCase):
         busy = urllib.error.HTTPError("u", 429, "", {"retry-after": "167"}, None); ok = mock.MagicMock(); ok.__enter__.return_value = io.BytesIO(b"{}")
         with mock.patch("urllib.request.urlopen", side_effect=[busy, ok]), mock.patch("time.sleep") as z: self.assertEqual(store.fetch("http://x"), {})
         self.assertIn(mock.call(169), z.call_args_list)
+    def test_names(self):
+        for raw, want in (("LAWSON, A.J.", "A.J. Lawson"), ("MILLER-MCINTYRE, CODI", "Codi Miller-McIntyre"), ("BRISSETT, O'SHAE J", "O'Shae J Brissett"), ("SMITH JR, NICK", "Nick Smith Jr."), ("SHORTS, TJ", "TJ Shorts"), ("BALDWIN IV, WADE", "Wade Baldwin IV")):
+            self.assertEqual(store.nice(raw), want); self.assertEqual(store.tidy(want), want)
     def test_overtime_clock(self):
         d = {q: [] for q in store.QUARTERS}; d["ExtraTime"] = [row("BP"), row("3FGM", "A", "04:00", 3), row("EP"), row("BP"), row("2FGM", "A", "05:00", 5)]
         self.assertEqual([e[1] for e in store.parse_events(d)], [2400, 2460, 2700, 2700, 2700])
@@ -54,6 +57,11 @@ class T(unittest.TestCase):
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))
+    def test_packed_shots_unpack(self):
+        s = pd.DataFrame(dict(x=[0, -660, 680, 5, -300, 9000], y=[10, 100, 300, 250, 400, 1304], value=[2, 3, 3, 2, 2, 3], made=[1, 0, 1, 1, 0, 0], fastbreak=[1, 0, 0, 0, 0, 0], second_chance=[0, 1, 0, 0, 0, 0], home=[1, 0, 1, 0, 1, 0]))
+        where, what = shotmaps.pack(s); self.assertEqual((what // 4).tolist(), [0, 3, 4, 1, 2, 4]); self.assertEqual((what & 1).tolist(), s.made.tolist()); self.assertEqual((what & 2).astype(bool).tolist(), s.home.astype(bool).tolist())
+        x, y = (where % shotmaps.WIDE - 100) * 10, (where // shotmaps.WIDE - 20) * 10
+        self.assertTrue((abs(x - s.x)[:5] <= 5).all() and (abs(y - s.y) <= 5).all()); self.assertEqual(x[5], 990)
     def test_odds_add_up(self):
         teams = [f"T{i}" for i in range(12)]; G = [dict(home=a, away=b, home_pts=80 + 11 - i, away_pts=80, game=i) for i, a in enumerate(teams) for b in teams if a != b]
         m = analyse.rate(G, teams, 3.5); o = analyse.odds(G[:66], G[66:], teams, m); self.assertAlmostEqual(sum(v["t6"] for v in o.values()), 6); self.assertAlmostEqual(sum(v["xw"] for v in o.values()), len(G)); self.assertGreater(m[0][0], m[0][11])

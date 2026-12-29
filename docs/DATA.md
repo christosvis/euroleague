@@ -40,6 +40,7 @@ Common event types: `2FGM` `2FGA` `3FGM` `3FGA` `FTM` `FTA` (made, missed), `AS`
 - Several events can share one second. Substitutions between two free throws are in feed order, which gives plus-minus matching the official figure for 99.3% of player-games.
 - Some clock values are blank. The parser reuses the last one in that period.
 - A few shots are placed on the wrong side of the three-point line: 8 of 25,000 in the first 19 rounds of 2026-27.
+- Which side is left and which is right in `x` has not been checked against video. Pages turn the court half a circle (x to -x, hoop on top), never mirror it.
 - Players change clubs mid-season. Group by team and player, not only by player.
 - Early-season attendance can be 0 when unknown.
 - Every stored game passes four checks (`store.problems`): final score from the events, points from the box score, number of shots, and complete starting fives.

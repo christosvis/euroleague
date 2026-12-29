@@ -5,7 +5,7 @@ from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
-from .store import when
+from .store import names, when
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 SIMS = 10000
@@ -125,7 +125,7 @@ def report(con, season):
     done = [g for g in games if g["played"]]; full = [g for g in done if g["game"] in stored]
     if len(full) < 20: raise SystemExit("Not enough games in the database yet. Wait until two or three rounds have been played.")
     name = {}; [name.setdefault(g[s], g[s + "_name"]) for g in games for s in ("home", "away")]
-    who = dict(con.execute("select player,name from players").fetchall()); teams = sorted({g["home"] for g in games if g["phase"] == "RS"}); ix = {t: i for i, t in enumerate(teams)}
+    who = names(con); teams = sorted({g["home"] for g in games if g["phase"] == "RS"}); ix = {t: i for i, t in enumerate(teams)}
     home0 = usual_home(con, season); cv = curves(con, season, full); sh = shooting(con, season); oc = on_court(con, season)
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))

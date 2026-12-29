@@ -20,6 +20,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `update.py` | The one command. Downloads, then builds. |
 | `euroleague/store.py` | API requests, parsing, checks, SQLite schema |
 | `euroleague/analyse.py` | Models and numbers for the matchday page |
+| `euroleague/shotmaps.py` | Shot areas and the packed shots for the shot maps page |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
 | `pages/*.html` | One self-contained template per page |
 | `docs/DATA.md` | Endpoints, tables, known data problems |
@@ -44,6 +45,7 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 - **Never commit data.** `euroleague.db` and `site/` are ignored on purpose. Do not commit raw API responses either.
 - **Never publish a half-loaded season.** `store.missing` lists finished games that are not stored. Check it before trusting any total.
 - **No leaks from the future.** A number shown for round 10 may only use what was known after round 10. Forecasts are made before the games they are scored on. The two exceptions are listed in `docs/METHODS.md`.
+- **Check that inputs do not contain the answer.** Some fields in the feed are only filled in after the fact. See the flags note in `docs/DATA.md`. If a group of shots or games looks perfect, suspect the data.
 - **Say how sure you are.** Compare every model with a simple baseline. Do not rank players on tiny samples; state the minimum used.
 - **Do not copy code** from `giasemidis/euroleague_api` (GPLv3 or a paid licence) or from the other repos listed in the plan, which had no licence file when checked in December 2026.
 - **No secrets.** The site is static and public, so nothing in a page or this repo is private. Anything that needs an API key needs the owner's decision first.

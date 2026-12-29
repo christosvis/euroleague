@@ -11,6 +11,8 @@ The matchday page shows, for any round this season:
 - the best shooters and plus-minus of the round and the season
 - forecasts for the next games, with the model's record so far
 
+The [shot maps page](https://christosvis.github.io/euroleague/shots.html) shows where every team and player shoots from, what those shots are worth, and what each team allows.
+
 [docs/PLAN.md](docs/PLAN.md) lists what gets built next.
 
 ## Run it yourself
