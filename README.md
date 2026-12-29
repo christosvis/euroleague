@@ -19,7 +19,7 @@ You need [uv](https://docs.astral.sh/uv/).
 
     uv run update.py --open
 
-The first run downloads the whole season at about one request a second, so allow 10 to 15 minutes. After that, a full round takes about a minute and a half. `uv run update.py --help` lists the options.
+The first run downloads the whole season at about one request a second, so allow about 20 minutes. After that, a full round takes about a minute and a half. `uv run update.py --help` lists the options.
 
 ## How it stays up to date
 
