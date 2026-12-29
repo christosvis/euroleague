@@ -9,7 +9,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 0 | Matchday page | Page | Done |
 | 1 | Past seasons in the database | Groundwork | Ready |
 | 2 | Shot maps | Page | Done |
-| 3 | Opponent scouting sheet | Page | Ready |
+| 3 | Opponent scouting sheet | Page | Done |
 | 4 | Lineup explorer | Page | Ready |
 | 5 | Live game page | Page | Ready |
 | 6 | Similar player finder | Page | Waiting for 1 |
@@ -45,14 +45,17 @@ For item 3, reuse `shotmaps.zone` and `shotmaps.ZONES` for the five shooting are
 Left to do:
 
 - [ ] Check left and right against video of one game. The map follows the feed, which has not been verified.
-- [ ] Move the court drawing into a shared file once a second page needs it.
 
 ## 3. Opponent scouting sheet
 
-- **Shows:** one printable page per team: shot maps for and against, pace, the four factors (shooting, turnovers, rebounds, free throws) with league rank, who changes the game when he comes on, who finishes close games, last five results.
-- **Data:** all tables, plus item 2.
-- **Watch for:** possessions are estimated as attempts − offensive rebounds + turnovers + 0.44 × free throws. Label close-game numbers with their minutes.
-- **Done when:** all 20 teams have a sheet and it prints on two pages.
+Live at https://christosvis.github.io/euroleague/scout.html, one page per team on A4 or US Letter. Link to a team with `#team-OLY`. The numbers are in `euroleague/scouting.py`.
+
+For item 4, `analyse.stints` gives every stretch of play with the players on court and the score change.
+
+Left to do:
+
+- [ ] Compare two teams side by side for one game.
+- [ ] Add past seasons once item 1 is done.
 
 ## 4. Lineup explorer
 

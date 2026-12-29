@@ -12,6 +12,16 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 | Shot areas | Rim within 1.25 m, short twos within 3 m, mid-range beyond that, corner threes up to 1.475 m out from hoop level, non-corner threes the rest | Totals match the database for all 20 teams, both directions, and all 311 players. On maps, spots under 10 shots (league), 8 (team) or 4 (player) are grey. |
 | On-court difference | Team margin per 40 minutes with a player minus without him | Lineups match official plus-minus in 99.3% of player-games. Teammates affect it heavily. |
 
+## Scouting sheet
+
+| Number | How it is made | Check |
+|---|---|---|
+| Possessions | Attempts − offensive rebounds + turnovers + 0.44 × free throws, averaged over both teams in each game. Pace is per 40 minutes, so overtime does not inflate it. | An estimate. The totals it uses match the play-by-play exactly for every team. |
+| Shooting, turnovers, rebounds, free throws | Season totals, not averages of games. Shooting counts a three as one and a half twos; turnovers are per possession; offensive rebounds are the share of misses recovered; free throws are made per shot taken. | Points match final scores in every game |
+| What stands out | The five numbers furthest from the average team, measured in standard deviations between teams | Describes, does not explain. With 19 numbers per team, some stand out by chance. |
+| Close games | Margin of five or less in the last five minutes or overtime. Minutes, shots and margin count only while it is that close. | Minutes match a second-by-second recount within 5 seconds. About 20 to 60 minutes per team by round 20, so a small sample. |
+| Most used players | Top ten by total minutes for the club, leaving out players whose latest game was for another club | Injuries are not in the data; "played in last 5" is the only hint |
+
 ## Corrections
 
 - **29 December 2026, points above expected.** The model first used the feed's fast-break and second-chance flags. Those are only set on made shots, so the model partly knew the result. Season totals were wrong by up to about 19 points for a player. The flags are no longer used, and a test guards against it.

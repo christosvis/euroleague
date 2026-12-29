@@ -88,27 +88,30 @@ def shot_table(s, least, n):
     return t[t.n >= least].sort_values("v", ascending=False).head(n).to_dict("records")
 
 # ---------- who was on court ----------
-def on_court(con, season):
-    """Seconds and score margin with each player on court, rebuilt from substitutions."""
-    ev = collections.defaultdict(list); fives = collections.defaultdict(lambda: collections.defaultdict(set)); rows = []
+def stints(con, season):
+    """Every stretch of play as (game, from, to, home margin during it, change at its end, {team: players on court}), rebuilt from substitutions."""
+    ev = collections.defaultdict(list); fives = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in con.execute("select game,seq,t,type,team,player,home_pts,away_pts from events where season=? order by game,seq", (season,)): ev[r[0]].append(tuple(r)[2:])
     for r in con.execute("select game,team,player from box where season=? and starter=1", (season,)): fives[r[0]][r[1]].add(r[2])
     for g in con.execute("select * from games where season=? and played=1", (season,)).fetchall():
         if g["game"] not in ev: continue
-        h, a, five = g["home"], g["away"], fives[g["game"]]; on = collections.defaultdict(lambda: [0, 0]); team = {}; t0 = ph = pa = 0
+        five = {g["home"]: fives[g["game"]][g["home"]], g["away"]: fives[g["game"]][g["away"]]}; t0 = m = 0
         for t, typ, tm, pl, x, y in ev[g["game"]]:
-            if t > t0:
-                for q in (h, a):
-                    for p in five[q]: on[p][0] += t - t0; team[p] = q
-                t0 = t
-            d = (x - ph) - (y - pa); ph, pa = x, y
-            if d:
-                for q, sign in ((h, 1), (a, -1)):
-                    for p in five[q]: on[p][1] += sign * d; team[p] = q
+            d = x - y - m
+            if t > t0 or d: yield g, t0, max(t, t0), m, d, five
+            t0 = max(t, t0); m += d
             if typ == "IN" and tm in five: five[tm].add(pl)
             elif typ == "OUT" and tm in five: five[tm].discard(pl)
-        for p, (sec, d) in on.items(): rows.append((g["game"], g["round"], team[p], p, sec, d, t0, (ph - pa) * (1 if team[p] == h else -1)))
-    return pd.DataFrame(rows, columns="game round team player sec d gsec gd".split())
+
+def on_court(con, season):
+    """Seconds and score margin with each player on court."""
+    rows = {}; end = {}
+    for g, a, b, m, d, five in stints(con, season):
+        end[g["game"]] = (b, m + d)
+        for tm, ps in five.items():
+            for p in ps: r = rows.setdefault((g["game"], g["round"], tm, p), [0, 0]); r[0] += b - a; r[1] += d if tm == g["home"] else -d
+    home = {r[0]: r[1] for r in con.execute("select game,home from games where season=?", (season,))}
+    return pd.DataFrame([(*k, *v, end[k[0]][0], end[k[0]][1] * (1 if home[k[0]] == k[2] else -1)) for k, v in rows.items()], columns="game round team player sec d gsec gd".split())
 
 def on_off(c, team_games, rnd, n):
     """Margin per 40 minutes with a player minus without him. Counts only his club's games since he first played for it."""

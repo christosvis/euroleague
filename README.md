@@ -13,6 +13,8 @@ The matchday page shows, for any round this season:
 
 The [shot maps page](https://christosvis.github.io/euroleague/shots.html) shows where every team and player shoots from, what those shots are worth, and what each team allows.
 
+The [scouting sheets](https://christosvis.github.io/euroleague/scout.html) put each team on one printable page.
+
 [docs/PLAN.md](docs/PLAN.md) lists what gets built next.
 
 ## Run it yourself
