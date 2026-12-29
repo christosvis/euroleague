@@ -2,7 +2,7 @@
 import datetime as dt, io, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, scouting, shotmaps, store
+from euroleague import analyse, build, lineups, scouting, shotmaps, store
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -49,6 +49,19 @@ class T(unittest.TestCase):
         off, dfn, pace, league, _ = scouting.team_rates(pd.DataFrame([a, b]), {1: 40.0})
         self.assertAlmostEqual(off.efg["A"], 35 / 60); self.assertAlmostEqual(off.orb["A"], 10 / 30); self.assertAlmostEqual(pace["A"], (64.4 + 70.8) / 2)
         for k in off: self.assertAlmostEqual(off[k]["A"], dfn[k]["B"]); self.assertAlmostEqual(off[k]["B"], dfn[k]["A"])
+    def test_lineup_counts(self):
+        con = store.connect(":memory:")
+        con.execute("insert into games(season,game,round,phase,played,home,away,home_pts,away_pts) values(1,1,1,'RS',1,'H','A',3,2)")
+        con.executemany("insert into box(season,game,team,player,starter) values(1,1,?,?,1)", [("H", "h1"), ("A", "a1")])
+        rows = [(0, "BP", "", "", 0, 0), (20, "3FGM", "H", "h1", 3, 0), (40, "2FGA", "A", "a1", 3, 0), (41, "O", "A", "a1", 3, 0), (50, "OUT", "H", "h1", 3, 0), (50, "IN", "H", "h2", 3, 0), (60, "2FGM", "A", "a1", 3, 2), (80, "TO", "H", "h2", 3, 2)]
+        con.executemany("insert into events(season,game,seq,t,type,team,player,home_pts,away_pts) values(1,1,?,?,?,?,?,?,?)", [(i, *r) for i, r in enumerate(rows)])
+        keep = lineups.areas; lineups.areas = lambda *_: {(1, 1): 4, (1, 2): 0, (1, 6): 2}
+        try: t = lineups.tally(con, 1)
+        finally: lineups.areas = keep
+        k = len(lineups.SIDE); first, second, away = (t[x, 1, frozenset([p])] for x, p in (("H", "h1"), ("H", "h2"), ("A", "a1")))
+        self.assertEqual([first[0], second[0], away[0]], [50, 30, 80]); self.assertEqual([lineups.margin(r) for r in (first, second, away)], [3, -2, -1])
+        self.assertEqual([a + b for a, b in zip(first[1:1 + k], second[1:1 + k])], away[1 + k:])        # what H did is what A allowed
+        self.assertEqual(first[1 + 4], 1); self.assertEqual(first[1 + k], 1); self.assertAlmostEqual(lineups.poss(first) + lineups.poss(second), lineups.poss(away))
     def test_close_minutes(self):
         con = store.connect(":memory:"); cols = "season,game,round,phase,played,home,away,home_pts,away_pts"
         con.execute(f"insert into games({cols}) values(1,1,1,'RS',1,'H','A',72,70)")

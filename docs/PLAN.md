@@ -10,7 +10,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 1 | Past seasons in the database | Groundwork | Ready |
 | 2 | Shot maps | Page | Done |
 | 3 | Opponent scouting sheet | Page | Done |
-| 4 | Lineup explorer | Page | Ready |
+| 4 | Lineup explorer | Page | Done |
 | 5 | Live game page | Page | Ready |
 | 6 | Similar player finder | Page | Waiting for 1 |
 | 7 | Automatic round recap | Text | Ready |
@@ -59,10 +59,11 @@ Left to do:
 
 ## 4. Lineup explorer
 
-- **Shows:** pick a team, then mark players on or off. See minutes, points scored and allowed per 100 possessions, shot mix and rebounding.
-- **Data:** stints, meaning unbroken stretches with the same ten players. Extend `analyse.on_court` to return them.
-- **Watch for:** samples shrink fast. Show minutes first and dim anything under 100. Do not rank five-man lineups.
-- **Done when:** a pair's minutes add up to the team's total across all four on/off combinations.
+Live at https://christosvis.github.io/euroleague/lineups.html. Mark players on or off court and compare with the team's other minutes. Link to a view with `#team-OLY-on-P003469-P013380-off-P012610`. The numbers are in `euroleague/lineups.py`.
+
+Left to do:
+
+- [ ] Adjust for opponents and teammates. Needs item 1, because one season is too little.
 
 ## 5. Live game page
 
