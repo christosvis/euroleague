@@ -7,12 +7,12 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | # | Item | Kind | Status |
 |---|---|---|---|
 | 0 | Matchday page | Page | Done |
-| 1 | Past seasons in the database | Groundwork | Ready |
+| 1 | Past seasons in the database | Groundwork | Loaded, see below |
 | 2 | Shot maps | Page | Done |
 | 3 | Opponent scouting sheet | Page | Done |
 | 4 | Lineup explorer | Page | Done |
 | 5 | Live game page | Page | Ready |
-| 6 | Similar player finder | Page | Waiting for 1 |
+| 6 | Similar player finder | Page | Ready |
 | 7 | Automatic round recap | Text | Ready |
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
@@ -30,11 +30,15 @@ Left to do:
 
 ## 1. Past seasons in the database
 
-Several items below need more than one season.
+2023-24, 2024-25 and 2025-26 were loaded on GitHub on 29 December 2026: 331, 330 and 402 games, every finished game, with no failed checks. They are in the workflow cache, not in this repo or on anyone's computer.
 
-- **Build:** run the "Update the site" workflow with `load_season` set to 2025, then 2024 and 2023, one at a time. Locally: `uv run update.py --season 2025 --no-build`.
-- **Watch for:** about 1,200 requests a season, so 25 minutes or more each. The workflow cache can be evicted; a lost cache reloads only the current season.
-- **Done when:** three past seasons pass `store.problems`, any failures are listed in `DATA.md`, and the in-game win model is fitted on past seasons and tested on this one.
+- **If the cache is lost,** the next run reloads only the current season. Load the others again by running "Update the site" with `load_season` set to 2025, then 2024 and 2023, one at a time. Each takes 35 to 60 minutes.
+- **To work on them locally:** `uv run update.py --season 2025 --no-build`, and the same for the others. It is just as slow.
+
+Left to do:
+
+- [ ] Fit the in-game win model on past seasons and test it on this one.
+- [ ] Check that the baskets add up to the final score in past seasons. The build only checks the season it shows.
 
 ## 2. Shot maps
 
