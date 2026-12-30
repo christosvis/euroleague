@@ -153,7 +153,7 @@ class T(unittest.TestCase):
         for file, _, template, _ in build.PAGES:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
             for mark in ("/*DATA*/null", "<!--NAV-->"): self.assertEqual(html.count(mark), 1, f"{template} {mark}")
-            self.assertIn("aria-current=page", build.nav(file))
+            self.assertIn("aria-current=page", build.nav(file)); self.assertNotIn("github", (html + build.nav(file)).lower())
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))

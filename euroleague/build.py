@@ -4,7 +4,6 @@ from . import store
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-REPO = "https://github.com/christosvis/euroleague"
 
 def matchday(con, season):
     from . import analyse
@@ -40,7 +39,7 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
 
 def nav(current):
     links = [f'<a href="{"./" if f == "index.html" else f}"{" aria-current=page" if f == current else ""}>{t}</a>' for f, t, _, _ in PAGES]
-    return "<nav>" + "".join(links) + f'<a href="{REPO}/blob/main/docs/PLAN.md">What is next</a><a href="{REPO}">Code</a></nav>'
+    return "<nav>" + "".join(links) + "</nav>"
 
 def build(con, season):
     SITE.mkdir(exist_ok=True); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),

@@ -18,6 +18,15 @@ Sentences are put together by `euroleague/recap.py` from the numbers already on 
 
 On 30 December 2026 every claim in the recaps of rounds 1 to 20 was compared with the stored results or the page's own numbers by a separate script. None was wrong.
 
+## Comparing two teams
+
+`scout.html#team-OLY-vs-PAN` sets one team's attack beside the other's defence, using the same season rates as the single sheets. It compares averages and predicts nothing.
+
+- **Shaded row:** both sides lean the same way from the average team, each by at least 0.5 standard deviations and 1.6 together.
+- **Strength against strength:** the attack and the defence are both at least 0.8 standard deviations better than average at the same thing.
+
+These cut-offs were chosen to keep the list short, not tested against results.
+
 ## Scouting sheet
 
 | Number | How it is made | Check |
