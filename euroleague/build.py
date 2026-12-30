@@ -25,6 +25,10 @@ def similar(con, season):
     from . import similar
     return similar.report(con, season)
 
+def carry(con, season):
+    from . import moving
+    return moving.carry(con, season)
+
 def lift(con, season):
     from . import articles
     return articles.lift(con, season)
@@ -69,7 +73,8 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("similar.html", "Similar players", "similar.html", similar),
          ("fantasy.html", "Fantasy", "fantasy.html", picks)]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
-ARTICLES = [("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
+ARTICLES = [("eurocup-form.html", "Does EuroCup form carry over?", "article.html", carry, "2026-12-30"),
+            ("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
             ("passing.html", "Who feeds whom?", "article.html", feeds, "2026-12-30"),
             ("foul-trouble.html", "Should a player in foul trouble sit?", "article.html", fouls, "2026-12-30"),
             ("rest.html", "Do tired teams fade?", "article.html", tired, "2026-12-30"),

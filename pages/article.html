@@ -29,7 +29,7 @@ footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--sof
 {
 /*LOGO*/
 const D=/*DATA*/null,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sign=(v,d)=>(+v.toFixed(d)>0?'+':+v.toFixed(d)<0?'−':'')+Math.abs(v).toFixed(d);
-const fmt={pct:v=>Math.round(v*100)+'%',pct1:v=>(v*100).toFixed(1)+'%',num2:v=>v.toFixed(2),sign2:v=>sign(v,2),sign1:v=>sign(v,1),int:v=>String(v)};
+const fmt={pct:v=>Math.round(v*100)+'%',pct1:v=>(v*100).toFixed(1)+'%',num2:v=>v.toFixed(2),num1:v=>v.toFixed(1),sign2:v=>sign(v,2),sign1:v=>sign(v,1),int:v=>String(v)};
 $('answer').textContent=D.answer;
 // Dots: one row per thing, a grey bar for the range and a dot for the value. Every value is also written out, so there is no separate table.
 const dots=c=>{const all=c.rows.flatMap(r=>[r.v,...(r.r||[])]).concat(c.zero?[0]:[]),a=Math.min(...all),b=Math.max(...all),p=(b-a)*.04,x=v=>((v-a+p)/(b-a+2*p)*100).toFixed(2)+'%',f=fmt[c.unit];
