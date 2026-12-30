@@ -61,7 +61,7 @@ def save_games(con, season, data):
         if h["club"].get("isVirtual") or a["club"].get("isVirtual"): continue
         if g["phaseType"]["code"] == "RS" and (g.get("group") or {}).get("rawName"): group.update({s["club"]["code"]: g["group"]["rawName"] for s in (h, a)})
         rows.append((season, g["gameCode"], g["round"], g["phaseType"]["code"], int(g["played"]), g["utcDate"], h["club"]["code"], a["club"]["code"],
-            h["club"]["abbreviatedName"].strip(), a["club"]["abbreviatedName"].strip(), h["score"], a["score"], g["audience"], int(bool(g.get("isNeutralVenue")))))
+            *[(s["club"].get("abbreviatedName") or s["club"].get("name") or s["club"]["code"]).strip() for s in (h, a)], h["score"], a["score"], g["audience"], int(bool(g.get("isNeutralVenue")))))
     if not rows: raise RuntimeError(f"no games returned for season {season}")
     with con:
         con.execute("delete from games where season=?", (season,)); con.execute("delete from groups where season=?", (season,))
