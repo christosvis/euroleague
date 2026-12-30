@@ -3,15 +3,14 @@
 uv run python -m euroleague.wintest 2026        needs the past seasons in the database; prints results, changes nothing"""
 import sys
 import numpy as np
-from scipy.stats import norm
+from scipy.special import expit
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from . import analyse as A, store
 
 EVEN = np.arange(0, 2400, 30)                         # every half minute, as the page's model has always used
-LATE = np.r_[EVEN, np.arange(2285, 2400, 5)]          # and every five seconds in the last two minutes
-LATE = np.unique(LATE)
+LATE = np.unique(np.r_[EVEN, np.arange(2285, 2400, 5)])          # and every five seconds in the last two minutes
 
 def strength(con, season):
     """Pre-game chance of a home win from earlier rounds only, for regular-season games from round 4."""
@@ -35,11 +34,16 @@ def left(t): return np.where(t < 2400, 2400 - t, 300 - (t - 2400) % 300)
 
 def scaled(c):
     return lambda d: np.c_[d[:, 2] / np.sqrt(left(d[:, 1]) / 60 + c), d[:, 2] / 40, np.sqrt(left(d[:, 1]) / 2400)]
-def with_strength(d): return np.c_[scaled(.15)(d), d[:, 4] * np.sqrt(left(d[:, 1]) / 2400)]
 def raw(d): return np.c_[d[:, 2], left(d[:, 1])]
 
 def logit(X, y): return LogisticRegression(C=10, fit_intercept=False, max_iter=1000).fit(X, y)
 def trees(X, y): return HistGradientBoostingClassifier(max_iter=150, learning_rate=.05, max_leaf_nodes=8, min_samples_leaf=400, monotonic_cst=[1, 0], early_stopping=False, random_state=0).fit(X, y)
+
+def home_edge(X, y, w):
+    """The home weight alone, with the two score weights held at w."""
+    h = w[2]
+    for _ in range(20): p = expit(X[:, :2] @ w[:2] + X[:, 2] * h); h += (X[:, 2] @ (y - p)) / (X[:, 2] ** 2 @ (p * (1 - p)))
+    return h
 
 # name: (rows to learn from, features, learner). The first is the page's model.
 FORMS = {"page's form": ("even", scaled(.15), logit), "page's form, last minutes added": ("late", scaled(.15), logit), "less give at the end (0.05)": ("late", scaled(.05), logit),
@@ -100,12 +104,22 @@ def report(con, test):
         for what, i in (("all", even), ("last 2 min", parts["last 2 min"])):
             print(f"  {k}, {what}: " + "  ".join(f"{P[k][i & j].mean():.2f}/{d[i & j, 3].mean():.2f} ({len(np.unique(d[i & j, 0]))} games)" for a in np.arange(0, 1, .1) if (i & (j := (P[k] >= a) & (P[k] < a + .1))).any()))
 
-    print("\n4. Would knowing the stronger team help? Regular season from round 4")
-    known = lambda x: x[~np.isnan(x[:, 4]) & np.isin(x[:, 1], EVEN)]
-    a, b = known(train), known(d); y = b[:, 3]
-    base, plus = (logit(f(a), a[:, 3]).predict_proba(f(b))[:, 1] for f in (scaled(.15), with_strength))
-    for k, i in (("all", b[:, 1] >= 0), ("tip-off", b[:, 1] == 0), ("Q1", b[:, 1] < 600), ("Q4", b[:, 1] >= 1800)):
-        print(f"  {k}: brier without {brier(base, b)[i].mean():.4f}, with {brier(plus, b)[i].mean():.4f}, difference {gap(brier(plus, b)[i], brier(base, b)[i], b[i])}")
+    print("\n4. Is it the home edge? Each season in turn: learned from other past seasons, from itself (unseen games), or a mix (others' score weights, its own home edge)")
+    S = []
+    for s in past + [test]:
+        d = D[s]; d = d[np.isin(d[:, 1], EVEN)]; f = scaled(.15); X = f(d); o = np.vstack([D[q] for q in past if q != s]); o = o[np.isin(o[:, 1], EVEN)]
+        w = logit(f(o), o[:, 3]).coef_[0]; other = expit(X @ w); own, mix = np.zeros(len(d)), np.zeros(len(d)); homes = []
+        for a, b in GroupKFold(10).split(d, groups=d[:, 0]):
+            own[b] = expit(X[b] @ logit(X[a], d[a, 3]).coef_[0]); h = home_edge(X[a], d[a, 3], w); homes.append(h); mix[b] = expit(X[b] @ np.r_[w[:2], h])
+        print(f"  {s}: home edge at tip-off, others {expit(w[2]):.3f}, own {expit(np.mean(homes)):.3f}, games won at home {d[d[:, 1] == 0, 3].mean():.3f} | brier others {brier(other, d).mean():.4f}, own {brier(own, d).mean():.4f}, mix {brier(mix, d).mean():.4f}"
+              f" | others minus own {gap(brier(other, d), brier(own, d), d)}, mix minus own {gap(brier(mix, d), brier(own, d), d)}")
+        g = lambda x: np.c_[f(x)[:, :2], x[:, 4] * np.sqrt(left(x[:, 1]) / 2400)]; k = lambda x: ~np.isnan(x[:, 4])     # pre-game odds already hold the home edge
+        full = np.zeros(len(d)); full[k(d)] = expit(g(d[k(d)]) @ logit(g(o[k(o)]), o[k(o), 3]).coef_[0]); S.append((s, d[k(d)], full[k(d)], own[k(d)]))
+
+    print("\n5. Would knowing the stronger team help? Regular season from round 4, against a model learned from the same season")
+    for name, sel in [(str(s[0]), [s]) for s in S] + [("past seasons", S[:-1])]:
+        d, full, own = (np.concatenate([x[i] for x in sel]) for i in (1, 2, 3))
+        print(f"  {name}: " + "; ".join(f"{k} without {brier(own, d)[i].mean():.4f} with {brier(full, d)[i].mean():.4f} ({gap(brier(full, d)[i], brier(own, d)[i], d[i])})" for k, i in (("all", d[:, 1] >= 0), ("tip-off", d[:, 1] == 0), ("half-time", d[:, 1] == 1200), ("Q4", d[:, 1] >= 1800))))
 
 if __name__ == "__main__":
     report(store.connect("euroleague.db"), int(sys.argv[1]) if len(sys.argv) > 1 else 2026)
