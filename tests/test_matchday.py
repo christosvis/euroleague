@@ -212,6 +212,10 @@ class T(unittest.TestCase):
             con = store.connect(":memory:", "U"); club = lambda c: dict(club=dict(code=c, abbreviatedName=c), score=1)
             store.save_games(con, 2030, dict(data=[dict(gameCode=i, round=1, phaseType=dict(code="RS"), played=True, utcDate="", local=club(f"H{i}"), road=club(f"A{i}"), audience=0, group=n and dict(rawName=n)) for i, n in enumerate(names)]))
             self.assertEqual(con.execute("select count(*) from groups").fetchone()[0], want)
+    def test_clubs_without_a_short_name(self):
+        con = store.connect(":memory:", "U"); side = lambda **c: dict(club=c, score=1)
+        store.save_games(con, 2006, dict(data=[dict(gameCode=1, round=1, phaseType=dict(code="RS"), played=True, utcDate="", local=side(code="AAA", abbreviatedName=None, name=" Old Club "), road=side(code="BBB", abbreviatedName=None), audience=0)]))
+        self.assertEqual(con.execute("select home_name,away_name from games").fetchone()[:], ("Old Club", "BBB"))
     def test_each_competition_asks_for_its_own_games(self):
         f = Fake(); store.update(store.connect(":memory:", "U"), 2030, f); self.assertTrue(f.calls); self.assertTrue(all("/competitions/U/seasons/U2" in u or "seasoncode=U2030" in u for u in f.calls), f.calls)
     def test_switch_goes_to_the_same_page(self):
