@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [wintest, similar, articles, fantasy]
+        what: [wintest, similar, articles, fantasy, moving]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -24,6 +24,11 @@ jobs:
           key: euroleague-db-read-only
           restore-keys: euroleague-db-
           fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: eurocup.db
+          key: eurocup-db-read-only
+          restore-keys: eurocup-db-
       - run: uv run --locked python -m euroleague.${{ matrix.what }} 2026
       - if: matrix.what != 'wintest'        # the page needs every season, so build it here to look at before merging
         run: uv run --locked update.py --no-download

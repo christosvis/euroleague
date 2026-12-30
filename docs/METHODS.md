@@ -131,6 +131,17 @@ Four more articles in `euroleague/articles.py`, with the same rules as above. Re
 - **Foul trouble** ([page](https://christosvis.github.io/euroleague/foul-trouble.html)). Players averaging 20 minutes or more. After two fouls in the first quarter, 454 of 614 were off within 45 seconds and 86 were still on after two minutes. Margin to half-time: gap −0.6 points for sitting (−2.4 to 1.3). Personal fouls are all `CM` events plus `OF`, which match the box scores exactly.
 - **Rest** ([page](https://christosvis.github.io/euroleague/rest.html)). 5,081 games since 2006-07, with a rating for every team each season. Two nights' rest against a rested team: 0.0 points (−1.6 to 1.6), 212 games. Second road game in two nights: +0.1 (−1.8 to 2.0). Domestic games are missing, which is the main weakness.
 
+## EuroCup form
+
+[Page](https://christosvis.github.io/euroleague/eurocup-form.html), code in `euroleague/moving.py`. It needs both databases with four seasons each; without them the article is left out.
+
+- **Who counts:** players with at least 200 minutes in one season and in the next. Someone with enough minutes in both competitions in one season counts once, for the one with more minutes.
+- **The drop:** next season's PIR per 40 minutes, given this season's PIR and minutes a game, for EuroCup players who moved up against those who stayed. Ranges allow for a player appearing in more than one pair of seasons.
+- **What carries over:** the correlation between the two seasons for each skill, with players who stayed in the Euroleague as the yardstick.
+- **Result on 30 December 2026:** 56 players moved up. The drop is 4.4 (2.9 to 5.9). PIR has a correlation of 0.73 with the next season, against 0.68 for players who stayed in the Euroleague.
+- **Checks:** the drop is 4.4 to 5.4 with limits from 100 to 400 minutes, 4.3 to 5.7 in each of the three pairs of seasons, 4.6 for the 21 players whose whole club moved up and 4.1 for the others. Players who came down gained 5.9.
+- **Main weakness:** players who moved up and hardly played are missing, and they probably struggled most.
+
 ## Fantasy picks
 
 Behind the [fantasy page](https://christosvis.github.io/euroleague/fantasy.html), in `euroleague/fantasy.py`. PIR is `Valuation` in the box scores. For each round from the sixth on, a ridge regression predicts every player's PIR from what was known before: average so far, last five games, minutes, starts, home court, team strength and the opponent. Players who then did not play count as zero.
