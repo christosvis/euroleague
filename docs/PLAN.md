@@ -17,7 +17,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
 | 10 | Shot map posters | Print | Owner |
-| Q1 to Q9 | Questions worth asking | Articles | Q1, Q2, Q3 and Q6 done, see below |
+| Q1 to Q9 | Questions worth asking | Articles | All done except Q7, which needs EuroCup |
 
 ## 0. Matchday page
 
@@ -115,6 +115,22 @@ Left to do:
 - **Shows:** a career or a famous game as a print-ready file.
 - **Owner decides:** nothing may be sold before image, name and data rights are checked.
 
+## 11. EuroCup
+
+- **Shows:** the same pages for EuroCup, with a switch at the top. Then question Q7: does EuroCup form carry over?
+- **Data:** checked on 30 December 2026. The same API has it under competition `U` (season code `U2026`): schedule, box scores, play-by-play and shot positions. 184 of 224 games were played. Past seasons have about 195 games each.
+- **How:** a second database file with the same tables, so nothing in the Euroleague pages changes. `store.py` has the competition code `E` written in; make it a setting.
+- **Watch for:** season odds must use EuroCup's groups and format, not Euroleague's. A season takes 10 to 15 minutes to load, one request at a time.
+- **Done when:** EuroCup totals match its box scores and Euroleague numbers are unchanged.
+
+## 12. Fantasy picks
+
+- **Shows:** predicted PIR for the next round, our ten picks, how last rounds' picks did, and the best ten in hindsight.
+- **Ready:** the prediction, tested in [METHODS.md](METHODS.md#predicting-pir-for-a-fantasy-page), and positions from the API's `people` list.
+- **Honesty rule:** save the picks before the round starts and never change them. Scores for rounds before the page existed are a test, and must say so.
+- **Owner decides:** player prices. The official game has a 100-credit budget. We found no public price feed, and the operator's terms claim rights over its databases and allow non-commercial use only. Without prices, show the best players by position, not a full legal team.
+- **Watch for:** injuries. About 18% of candidates do not play. Scoring rules must be confirmed in the official game before copying them.
+
 ---
 
 ## Questions worth asking
@@ -126,12 +142,12 @@ Published ones are listed at https://christosvis.github.io/euroleague/articles.h
 | Q1 | Is the mid-range dying? | [Published](https://christosvis.github.io/euroleague/mid-range.html), and it updates itself. Not lately: 14% of shots in each of four seasons. | Done | Free throws are not in shot data, which undersells the rim |
 | Q2 | Is home court really worth less this season? | [Published](https://christosvis.github.io/euroleague/home-court.html), and it updates itself. After 195 games: too early to say, luck could explain it. | Done; check the forecast in April | Home teams won only 23 of 57 games decided by five points or fewer, which may be luck |
 | Q3 | What do timeouts buy? | [Published](https://christosvis.github.io/euroleague/timeouts.html), and it updates itself. No sign that they stop a run or improve the next attack. | Done | Timeouts are called after bad spells, so some recovery would happen anyway |
-| Q4 | Who feeds whom? | Pair each `AS` event with the basket beside it; draw the passing network | Ready | Check that pairs match official assist totals |
-| Q5 | Do tired teams fade? | Rest days and distance between arenas against forecast error | Item 1, arena locations | Domestic league games are not in the data |
+| Q4 | Who feeds whom? | [Published](https://christosvis.github.io/euroleague/passing.html), and it updates itself. No team leans on one pair for more than about a tenth of its assisted baskets. | Done | Check that pairs match official assist totals |
+| Q5 | Do tired teams fade? | [Published](https://christosvis.github.io/euroleague/rest.html), and it updates itself. No sign of it, but domestic games are missing. | Done | Domestic league games are not in the data |
 | Q6 | Who is good in the clutch? | [Published](https://christosvis.github.io/euroleague/clutch.html), and it updates itself. No sign that anyone is. One season does not predict the next. | Done | Tiny samples. Test whether one season predicts the next. |
 | Q7 | Does EuroCup form carry over? | Players who moved up: before and after | Item 1, EuroCup | Only the better players get to move |
-| Q8 | When should a player in foul trouble sit? | Results when coaches bench early against when they do not | Item 1 | Coaches choose for a reason, so compare similar situations |
-| Q9 | Which players lift everyone else? | Adjusted plus-minus: ridge regression on stints | Item 1, stints from item 4 | Half a season is mostly noise. Publish ranges, not just ranks. |
+| Q8 | When should a player in foul trouble sit? | [Published](https://christosvis.github.io/euroleague/foul-trouble.html), and it updates itself. We cannot tell: coaches rarely leave the player on. | Done | Coaches choose for a reason, so compare similar situations |
+| Q9 | Which players lift everyone else? | [Published](https://christosvis.github.io/euroleague/impact.html), and it updates itself. A few stand out; most of it is noise. | Done | Half a season is mostly noise. Publish ranges, not just ranks. |
 
 **On hold: do referees differ?** Fouls and free throws by crew is possible, since `games` replies include referees. It names individuals and is easy to misread, so it needs several seasons, fair adjustment for who was playing, and the owner's agreement before anything is published.
 

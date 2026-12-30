@@ -117,6 +117,31 @@ Results on 30 December 2026, from 1,258 games:
     - This is not an experiment. Coaches choose when to stop the game.
 - **Mid-range.** Twos from more than 3 m. 14.6%, 14.8%, 13.9% and 14.4% of shots. This season against the past three: 0.0 points (−0.6 to 0.7). A share within one point of the past is called "not lately" even if the gap is beyond luck.
 
+## Player impact, passing, foul trouble and rest
+
+Four more articles in `euroleague/articles.py`, with the same rules as above. Results on 30 December 2026.
+
+- **Player impact** ([page](https://christosvis.github.io/euroleague/impact.html)). Adjusted plus-minus: ridge regression on every stretch of play over four seasons, one number per player plus home court. The pull toward average is worth 16 games.
+    - Tested on unseen games within each season, it misses the final margin by 11.6 to 12.0 points. Plain team ratings miss by 11.5 to 11.9, so it says nothing extra about who wins.
+    - One season against the next: correlation 0.18 (0.08 to 0.27), 391 pairs.
+    - Of 158 listed players, 9 are above average with their whole 95% range; about 4 would be by luck.
+- **Passing** ([page](https://christosvis.github.io/euroleague/passing.html)). Each assist is paired with the basket just before it by the same team. Assists in the play-by-play match the box scores for all 4,666 player games this season. Assists on free throws have no basket and are left out.
+- **Foul trouble** ([page](https://christosvis.github.io/euroleague/foul-trouble.html)). Players averaging 20 minutes or more. After two fouls in the first quarter, 454 of 614 were off within 45 seconds and 86 were still on after two minutes. Margin to half-time: gap −0.6 points for sitting (−2.4 to 1.3). Personal fouls are all `CM` events plus `OF`, which match the box scores exactly.
+- **Rest** ([page](https://christosvis.github.io/euroleague/rest.html)). 5,081 games since 2006-07, with a rating for every team each season. Two nights' rest against a rested team: 0.0 points (−1.6 to 1.6), 212 games. Second road game in two nights: +0.1 (−1.8 to 2.0). Domestic games are missing, which is the main weakness.
+
+## Predicting PIR, for a fantasy page
+
+A test only; nothing on the site uses it yet. PIR is `Valuation` in the box scores. For each round from the sixth on, a ridge regression predicts every player's PIR from what was known before: average so far, last five games, minutes, starts, home court, team strength and the opponent. Players who then did not play count as zero.
+
+| Season | Model error | Season average error | Ten picks: model | Ten picks: season average | Best possible |
+|---|---|---|---|---|---|
+| 2023-24 | 6.76 | 7.02 | 158.6 | 158.2 | 252.8 |
+| 2024-25 | 6.89 | 7.15 | 174.0 | 170.0 | 260.9 |
+| 2025-26 | 7.00 | 7.32 | 161.1 | 155.5 | 265.6 |
+| 2026-27, 15 rounds | 6.99 | 7.39 | 170.9 | 159.1 | 274.5 |
+
+Picks are four guards, four forwards and two centres, with no budget. The model beat the season average in 76 of 133 rounds. The gain is real but small, about 3%. About 18% of candidates do not play in a given game, so injury news would help more than a better formula. Decision trees were no clear improvement.
+
 ## Home court
 
 Behind the [home court article](https://christosvis.github.io/euroleague/home-court.html), in `euroleague/homecourt.py`. It covers every game before the playoffs since 2006-07. "Usual" pools all past seasons except 2020-21, when most games had no fans: 63.2% home wins.
