@@ -84,4 +84,5 @@ def report(con, season):
             off={k: [float(off[k][t]), int(ranks[k][0][t])] for k, _, _ in FACTORS}, dfn={k: [float(dfn[k][t]), int(ranks[k][1][t])] for k, _, _ in FACTORS},
             last=[side(g) | dict(us=g["home_pts"] if g["home"] == t else g["away_pts"], them=g["away_pts"] if g["home"] == t else g["home_pts"]) for g in done[-5:]][::-1], next=nxt and side(nxt), squad=squad,
             close=dict(games=len(close_games[t]), w=sum(won(info[g], t) for g in close_games[t]), min=csec / 60, diff=int(cdiff), who=[dict(n=who[k], min=v[0] / 60, share=v[0] / csec, shots=v[1]) for v, k in last] if csec else []))
-    return maps | dict(sheets=out, factors=[list(f) for f in FACTORS], league=league, lpace=lpace)
+    fixtures = [[g["home"], g["away"], g["tip"], *((g["home_pts"], g["away_pts"]) if g["played"] else ())] for g in games]
+    return maps | dict(sheets=out, fixtures=fixtures, factors=[list(f) for f in FACTORS], league=league, lpace=lpace)

@@ -60,7 +60,7 @@ For item 4, `analyse.stints` gives every stretch of play with the players on cou
 
 Left to do:
 
-- [ ] Compare two teams side by side for one game.
+- [x] Compare two teams side by side: `#team-OLY-vs-PAN`, home team first.
 - [ ] Add past seasons once item 1 is done.
 
 ## 4. Lineup explorer
@@ -137,5 +137,6 @@ Each becomes a short article page: the answer, one main chart, how sure we are, 
 
 ## Before growing the site
 
+- [ ] Owner: move to its own address. Pages already carry no links to GitHub. Change `SITE` in `euroleague/clock.py` and the links in the docs when it happens.
 - [ ] Owner: read Euroleague's terms for reusing data.
 - [ ] Owner: choose a licence for this repo. Without one, others may look but not reuse.

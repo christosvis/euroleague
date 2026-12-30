@@ -63,7 +63,8 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 ## Page conventions
 
 - One HTML file with its own CSS and JavaScript, and no framework. It must contain `<!--NAV-->` once and `/*DATA*/null` once; the build fills both in. A page that draws a court also has `/*COURT*/`, which the build replaces with `pages/court.js`.
-- If you change the scouting sheet, print a few teams to PDF. Each must stay on one page, on A4 and US Letter.
+- **No links to GitHub on the pages.** The site will move to its own address. A test checks this.
+- If you change the scouting sheet, print a few teams and a few comparisons to PDF. Each must stay on one page, on A4 and US Letter.
 - Escape names from the API before putting them in HTML (`esc` in `pages/matchday.html`).
 - Use the CSS variables at the top of `pages/matchday.html`: orange for the header, blue for data, orange for the contrast. Text is never coloured by series.
 - Show times in the visitor's time zone. Round dates in the data are UTC.
