@@ -87,7 +87,7 @@ class T(unittest.TestCase):
         self.assertEqual(team["H"], [140, 2]); self.assertEqual(team["A"], [140, -2])        # close from 2160, when it became 4, to 2300, when it became 6
         self.assertEqual(who["H", "h1"], [40, 0]); self.assertEqual(who["H", "h2"], [100, 2]); self.assertEqual(games["H"], {1})
     def test_names(self):
-        for raw, want in (("LAWSON, A.J.", "A.J. Lawson"), ("MILLER-MCINTYRE, CODI", "Codi Miller-McIntyre"), ("BRISSETT, O'SHAE J", "O'Shae J Brissett"), ("SMITH JR, NICK", "Nick Smith Jr."), ("SHORTS, TJ", "TJ Shorts"), ("COLE, RJ", "RJ Cole"), ("BALDWIN IV, WADE", "Wade Baldwin IV")):
+        for raw, want in (("LAWSON, A.J.", "A.J. Lawson"), ("MILLER-MCINTYRE, CODI", "Codi Miller-McIntyre"), ("BRISSETT, O'SHAE J", "O'Shae J Brissett"), ("SMITH JR, NICK", "Nick Smith Jr."), ("SHORTS, TJ", "TJ Shorts"), ("COLE, RJ", "RJ Cole"), ("ROBINSON - EARL, JEREMIAH", "Jeremiah Robinson-Earl"), ("LIDDELL, E.J", "E.J Liddell"), ("BALDWIN IV, WADE", "Wade Baldwin IV")):
             self.assertEqual(store.nice(raw), want); self.assertEqual(store.tidy(want), want)
     def test_overtime_clock(self):
         d = {q: [] for q in store.QUARTERS}; d["ExtraTime"] = [row("BP"), row("3FGM", "A", "04:00", 3), row("EP"), row("BP"), row("2FGM", "A", "05:00", 5)]

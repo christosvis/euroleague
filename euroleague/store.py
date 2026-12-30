@@ -71,6 +71,7 @@ def save_games(con, season, data):
 def tidy(name):
     """Capitals inside names: A.J., Miller-McIntyre, O'Shae. Safe to apply twice."""
     name = re.sub(r"(?<=[.\-'’])[a-z](?=[a-z.])", lambda m: m[0].upper(), name)
+    name = re.sub(r"\b([A-Z])\.([a-z])\b", lambda m: m[1] + "." + m[2].upper(), re.sub(r" - (?=\w)", "-", name))      # E.j, Robinson - Earl
     name = re.sub(r"\bJr\b\.?", "Jr.", name, flags=re.I)
     name = re.sub(r"^Rj\b", "RJ", name).replace("Dejulius", "DeJulius").replace("Dibartolomeo", "DiBartolomeo")
     return re.sub(r"\bMc([a-z])", lambda m: "Mc" + m[1].upper(), name)
