@@ -54,10 +54,17 @@ ARTICLES = [("clutch.html", "Is anyone really clutch?", "article.html", clutch, 
             ("home-court.html", "Is home court worth less this season?", "home-court.html", homecourt, "2026-12-30")]
 LIST = ("articles.html", "Articles", "articles.html")
 
+# Light, dark or the device's own setting, remembered in this browser. It sits in the menu so that it runs before the page is drawn.
+THEME = """<label class="theme">Theme<select id="theme"><option value="">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label><script>
+{const s=document.getElementById('theme'),r=document.documentElement,set=v=>{if(v)r.dataset.theme=v;else delete r.dataset.theme;s.value=v};let v='';try{v=localStorage.getItem('theme')}catch{}set(v==='light'||v==='dark'?v:'');
+s.addEventListener('change',()=>{set(s.value);try{s.value?localStorage.setItem('theme',s.value):localStorage.removeItem('theme')}catch{}})}
+</script>"""
+THEME_CSS = ".theme{margin:0 0 0 auto;display:flex;flex:none;font-weight:400;align-items:center;gap:8px;min-height:44px;font-size:14px}.theme select{display:inline-block;width:auto;min-height:0;margin:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mut);border-radius:4px;height:32px;padding:0 4px}@media print{.theme{display:none!important}}"
+
 def nav(current):
     here = LIST[0] if current in [a[0] for a in ARTICLES] else current      # inside an article, Articles is marked but still a way back
     links = [f'<a href="{"./" if f == "index.html" else f}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
-    return "<nav>" + "".join(links) + "</nav>"
+    return "<nav>" + "".join(links) + THEME + "</nav>"
 
 # Team logos: pages call logo(code or name) in front of a team's name. Clubs without one just get no picture.
 LOGO_CSS = ".logo{height:1.25em;width:1.25em;object-fit:contain;vertical-align:-.28em;margin-right:.4em;display:inline-block;background:#fff;border-radius:4px;padding:1px;box-sizing:border-box}.gap .logo{margin-left:.25em}h1 .logo{height:1em;width:1em;vertical-align:-.14em;margin-right:.3em}"
@@ -75,7 +82,7 @@ def logos(con, season):
 def write(file, template, data, logo={}, title=""):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8").replace("/*COURT*/", (ROOT / "pages" / "court.js").read_text(encoding="utf-8"))
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
-    html = html.replace("<!--TITLE-->", title)
+    html = html.replace("<!--TITLE-->", title).replace("</style>", THEME_CSS + "\n</style>", 1)
     for mark in ("/*DATA*/null", "<!--NAV-->"):
         if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
     body = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
