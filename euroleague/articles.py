@@ -1,8 +1,9 @@
-"""Three articles that share one template, pages/article.html: mid-range shots, timeouts and clutch shooting.
+"""The articles that share one template, pages/article.html.
 Each function returns the answer and the sections: words chosen from the numbers, so the page stays right as games come in.
-They need past seasons with play-by-play. Without them "ready" is False and the article is left out of the list."""
-import functools
+Most need past seasons with play-by-play. Without them "ready" is False and the article is left out of the list."""
+import collections, functools
 import numpy as np, pandas as pd
+from scipy import sparse
 from scipy.stats import chi2
 from . import analyse, shotmaps, store
 
@@ -149,7 +150,115 @@ def clutch(con, season):
         dict(title="What this cannot tell you", text=["This does not show that pressure has no effect. It shows that any effect is too small to see in the shots one player takes in a season or two.", "It covers shooting only. Passing, defence and staying calm with the ball may matter too. Defences may also guard the best scorers more closely late in games."])],
         data=dict(edge=e, late=a, usual=b, spread=wide, odds=odds, pairs=len(n), players=len(s), teams=[cc, cr], league=[float(lg[True].mean()), float(lg[False].mean())]))
 
+# ---------- who feeds whom ----------
+def feeds(con, season):
+    who = store.names(con); pair = collections.Counter(); made = collections.Counter(); fed = collections.Counter(); names = dict(con.execute("select home,home_name from games where season=?", (season,)))
+    for home, away, plays in feed(con, season).values():
+        last = None
+        for _, _, typ, tm, pl, _, _ in plays:
+            if typ in ("2FGM", "3FGM"): last = (tm, pl); made[tm] += 1
+            elif typ == "AS" and last and last[0] == tm and last[1] != pl: pair[tm, pl, last[1]] += 1; fed[tm] += 1; last = None
+            elif typ in ("2FGA", "3FGA", "FTM", "FTA", "TO", "AS"): last = None
+    if len(pair) < 50: return missing(season)
+    top = pair.most_common(10); (t, a, b), n = top[0]; own = {q: max((k for k in pair.items() if k[0][0] == q), key=lambda k: (k[1], k[0])) for q in fed}; share = sorted(((k[1] / fed[q], q, k) for q, k in own.items()), reverse=True); help_ = sorted(((fed[q] / made[q], q) for q in made), reverse=True); all_ = sum(fed.values()) / sum(made.values())
+    return dict(season=season, ready=True, answer=f"{who[a]} to {who[b]} is the league’s most productive link this season: {n} baskets for {names[t]}. " + ("But no team leans on one pair for much: even the most reliant gets only " if share[0][0] < .15 else "The team that leans most on one pair gets ") + f"{pc(share[0][0])} of its assisted baskets that way.", sections=[
+        dict(chart=dict(kind="dots", title="Baskets from one player’s passes to another, this season", sub="The passer is named first.", unit="int", zero=True, rows=[dict(t=f"{who[p]} to {who[s]}", v=k, team=q, on=i == 0) for i, ((q, p, s), k) in enumerate(top)]), text=["Teams have played different numbers of games, so a gap of one or two baskets means little."]),
+        dict(title="Each team’s main link", chart=dict(kind="dots", title="Share of a team’s assisted baskets that come from its top pair", unit="pct1", zero=True, rows=[dict(t=names[q], v=v, team=q, note=f"{who[k[0][1]]} to {who[k[0][2]]}, {k[1]}") for v, q, k in share]), text=[]),
+        dict(title="Who shares the ball", chart=dict(kind="dots", title="Share of baskets that come from a pass", unit="pct", rows=[dict(t=names[q], v=v, team=q) for v, q in help_]), text=[f"{names[help_[0][1]]} have the most assisted baskets and {names[help_[-1][1]]} the fewest. The league average is {pc(all_)}. More is not always better: a team with a great one-on-one scorer needs fewer passes."]),
+        dict(title="What this cannot tell you", text=["Only the last pass before a basket is recorded. Passes to a shooter who misses, or who is fouled, are not counted here.", "Assists are judged by scorers at each arena, and some may be more generous than others."])],
+        data=dict(pairs=sum(pair.values()), made=sum(made.values())))
+
+# ---------- rest ----------
+SHORT = 2.7                                   # days since the last Euroleague game: two nights, never three
+def rested(con, season):
+    """Every regular season game since 2006, with days since each team's last one and where that was."""
+    g = pd.read_sql("select season,tip,home,away,home_pts-away_pts m from games where played=1 and phase in ('RS','TS') and season between 2006 and ?", con, params=(season,)); g["tip"] = pd.to_datetime(g.tip, utc=True, format="ISO8601"); g = g.sort_values(["tip", "home"]).reset_index(drop=True); last = {}; R = []
+    for r in g.itertuples():
+        a, b = (last.get((r.season, t)) for t in (r.home, r.away)); R.append((*((r.tip - x[0]).total_seconds() / 86400 if x else 99 for x in (a, b)), bool(b and b[1]))); last[r.season, r.home] = (r.tip, False); last[r.season, r.away] = (r.tip, True)
+    g["rh"], g["ra"], g["road"] = zip(*R) if R else ((), (), ()); return g
+
+def tired(con, season):
+    g = rested(con, season); sh, sa = (g.rh < SHORT).to_numpy(), (g.ra < SHORT).to_numpy(); one = sh ^ sa
+    if one.sum() < 50: return missing(season)
+    ids = {k: i for i, k in enumerate(sorted(set(zip(g.season, g.home)) | set(zip(g.season, g.away))))}; n, k = len(g), len(ids); X = np.zeros((n, k + 4)); row = np.arange(n)
+    X[row, [ids[q] for q in zip(g.season, g.home)]] = 1; X[row, [ids[q] for q in zip(g.season, g.away)]] = -1
+    X[:, k] = 1; X[:, k + 1] = sh.astype(int) - sa; X[:, k + 2] = sh & sa; X[:, k + 3] = sa & g.road.to_numpy(bool)         # home edge; the short-rest side; both short; away team straight from another road game
+    C = np.linalg.inv(X.T @ X + np.diag([6.] * k + [0.] * 4)); w = C @ X.T @ g.m.to_numpy(float); s2 = ((g.m - X @ w) ** 2).sum() / (n - k * .7); se = 1.96 * np.sqrt(np.diag(C)[k:] * s2); e = [(float(w[k + i]), float(w[k + i] - se[i]), float(w[k + i] + se[i])) for i in range(4)]
+    cost = e[1]; back = tuple(-v for v in (e[3][0], e[3][2], e[3][1])); real = cost[2] < 0; first = "Yes" if real else "Not that we can see"
+    return dict(season=season, ready=True, answer=f"{first}. Teams playing two nights after their last Euroleague game, against a team with more rest, do {abs(cost[0]):.1f} points {'worse' if cost[0] < 0 else 'better'} than expected. " + ("That is more than luck explains." if real else "That is within luck."), sections=[
+        dict(chart=dict(kind="dots", title="Points gained or lost, compared with what each team’s strength predicts", sub="Grey bars show the range that luck would allow.", unit="sign1", zero=True, rows=[dict(t="Short rest, rested opponent", v=cost[0], r=cost[1:], on=True, note=f"{int(one.sum())} games"), dict(t="Second road game in two nights", v=back[0], r=back[1:], note=f"{int(X[:, k + 3].sum())} games"), dict(t="Playing at home, for scale", v=e[0][0], r=e[0][1:], note=f"{n:,} games")]),
+             text=[f"We compared {n:,} games since 2006-07, allowing for how strong each team was that season and who was at home. Playing at home is worth {e[0][0]:.1f} points. " + ("Short rest costs less than that." if real and -cost[0] < e[0][0] else "Next to that, any cost of short rest is too small to see." if not real else ""), f"“Short rest” means two nights since the last Euroleague game. In {int((sh & sa).sum())} games both teams were in that position, so neither had an advantage. Only {int(one.sum())} games had one tired team and one rested one."]),
+        dict(title="What this cannot tell you", text=["Domestic league games are not in our data. A team that looks rested may have played at home two days earlier, which would hide some of the effect.", "Coaches may rest key players in busy weeks. We compare whole teams, so that is part of the result.", f"The true cost could still be up to {max(-cost[1], 0):.1f} points, or none at all." if not real else f"The true cost is probably between {-cost[2]:.1f} and {-cost[1]:.1f} points."])],
+        data=dict(short=cost, road=e[3], both=e[2], home=e[0]))
+
+# ---------- foul trouble ----------
+STAR, SAT, STAYED = 20, 45, 120               # minutes a game; seconds after the foul: out by the first counts as sitting, still on after the second as playing on
+CASES = [("Two fouls in the first quarter", 2, 0, 600, 1200, "half-time"), ("Three fouls before half-time", 3, 0, 1200, 1800, "the end of the third quarter"), ("Four fouls in the third quarter", 4, 1200, 1800, 2400, "the end of regulation")]
+def trouble(con, ys):
+    R = []
+    for y in ys:
+        use = dict(con.execute("select player,avg(seconds)/60.0 from box where season=? and seconds>0 group by player", (y,))); games = {g[0]: g[1] for g in con.execute("select game,home from games where season=?", (y,))}; ev = collections.defaultdict(list)
+        for g, _, typ, tm, pl, _, b, m, d, _ in analyse.walk(con, y): ev[g["game"]].append((typ, tm, pl, b, m + d))
+        for g, E in ev.items():
+            n = collections.Counter()
+            for i, (typ, tm, pl, t, m) in enumerate(E):
+                if not pl or not (typ.startswith("CM") or typ == "OF"): continue
+                n[pl] += 1
+                for c, (_, k, a, b, end, _) in enumerate(CASES):
+                    if n[pl] == k and a <= t < b and use.get(pl, 0) >= STAR:
+                        out = next((e[3] for e in E[i:] if e[0] == "OUT" and e[2] == pl), 9999) - t; s = 1 if tm == games[g] else -1; then = next(e[4] for e in reversed(E) if e[3] <= end)
+                        R.append((c, y * 1000 + g, out <= SAT, out > STAYED, (then - m) * s, sum(e[2] == pl and (e[0].startswith("CM") or e[0] == "OF") for e in E) >= 5))
+    return pd.DataFrame(R, columns="case key sat stayed gain fouled".split())
+
+def fouls(con, season):
+    ys = seasons(con, season)
+    if len(ys) <= SEASONS or ys[-1] != season: return missing(season)
+    T = trouble(con, ys); parts = [[d[d.sat], d[d.stayed]] for _, d in T.groupby("case")]; r = [ratio(d.gain, np.ones(len(d)), d.key) for d in parts[0]]; g = gap(*r); share = [len(a) / (len(a) + len(b)) for a, b in parts]; a, b = parts[0]; clear = not g[1] <= 0 <= g[2]
+    first = "We cannot tell, because coaches almost never try the other way" if not clear else "Sitting looks right" if g[0] > 0 else "Playing on looks better"
+    return dict(season=season, ready=True, answer=f"{first}. When a key player picks up two fouls in the first quarter, {pc(share[0])} are taken off at once. " + ("Teams that left the player on did about as well." if not clear else f"Teams that {'sat' if g[0] > 0 else 'left'} the player {'' if g[0] > 0 else 'on '}did better by half-time."), sections=[
+        dict(chart=dict(kind="dots", title="How often key players are taken off at once", sub=f"Players who average {STAR} minutes or more. At once means within {SAT} seconds of the foul.", unit="pct", zero=True, rows=[dict(t=c[0], v=v, on=i == 0, note=f"{len(p[0])} of {len(p[0]) + len(p[1])}") for i, (c, v, p) in enumerate(zip(CASES, share, parts))]), text=[f"Later in games the habit is even stronger. After three fouls in the first half, only {len(parts[1][1])} players in {word(len(ys))} seasons stayed on, which is too few to learn from." if len(parts[1][1]) < 40 else ""]),
+        dict(title="Two early fouls", chart=dict(kind="dots", title="Points the team gained or lost from the second foul to half-time", sub="Grey bars show the range that luck would allow.", unit="sign1", zero=True, rows=[dict(t=t, v=v[0], r=v[1:3], on=i == 0, note=f"{len(d)} times") for i, (t, v, d) in enumerate(zip(("Taken off at once", "Played on"), r, parts[0]))]), text=[f"The difference is {abs(g[0]):.1f} points, " + ("well within luck." if not clear else "more than luck explains."), f"Of the players who stayed on, {pc(b.fouled.mean())} ended up fouling out, against {pc(a.fouled.mean())} of those taken off."]),
+        dict(title="What this cannot tell you", text=["Coaches have reasons. They may leave a player on because the substitute is weak, or because the player rarely fouls. So the two groups are not quite alike.", f"The data fits anything from {sg(g[1], 1)} to {sg(g[2], 1)} points for sitting, so a real difference either way could be hidden."])],
+        data=dict(gap=g, n=[[len(x) for x in p] for p in parts]))
+
+# ---------- who lifts the others ----------
+PULL, ENOUGH = 16, 1000                       # strength of the pull to average, in games; minutes over all seasons to be listed
+def impact(con, ys):
+    """Adjusted plus-minus: each player's effect on the score per 40 minutes, given everyone else on court. {player: (effect, standard error, minutes)}"""
+    L = []
+    for y in ys:
+        prev = None
+        for g, a, b, _, d, five in analyse.stints(con, y):
+            k = (y, g["game"], frozenset(five[g["home"]]), frozenset(five[g["away"]]))
+            if prev and prev[0] == k: prev[1] += b - a; prev[2] += d
+            else: prev = [k, b - a, d]; L.append(prev)
+    ids = {p: i for i, p in enumerate(sorted({p for k, *_ in L for p in k[2] | k[3]}))}; n = len(ids); r, c, v = [], [], []
+    for i, (k, _, _) in enumerate(L):
+        for five, s in ((k[2], 1), (k[3], -1)):
+            for p in five: r.append(i); c.append(ids[p]); v.append(s)
+        r.append(i); c.append(n); v.append(1)
+    X = sparse.csr_matrix((v, (r, c)), shape=(len(L), n + 1)); s = np.array([max(x[1], 1) for x in L]) / 2400; d = np.array([x[2] for x in L], float)
+    C = np.linalg.inv((X.T @ sparse.diags(s) @ X).toarray() + np.diag([float(PULL)] * n + [1e-6])); w = C @ (X.T @ d); s2 = ((d - s * (X @ w)) ** 2).sum() / s.sum(); m = np.asarray(abs(X).T @ s).ravel() * 40
+    return {p: (float(w[i]), float((C[i, i] * s2) ** .5), float(m[i])) for p, i in ids.items()}
+
+def lift(con, season):
+    ys = seasons(con, season)
+    if len(ys) <= SEASONS or ys[-1] != season: return missing(season)
+    who = store.names(con); I = impact(con, ys); club = {}
+    for p, t in con.execute("select b.player,b.team from box b join games g using(season,game) where season=? and seconds>0 order by g.tip", (season,)): club[p] = t
+    rows = sorted(((*I[p], p) for p in club if p in I and I[p][2] >= ENOUGH), reverse=True)
+    if len(rows) < 20: return missing(season)
+    sure = [x for x in rows if x[0] - 1.96 * x[1] > 0]; luck = .025 * len(rows); alone = {y: impact(con, [y]) for y in ys}; pairs = [(alone[a][p][0], alone[b][p][0]) for a, b in zip(ys, ys[1:]) for p in alone[a] if p in alone[b] and min(alone[a][p][2], alone[b][p][2]) >= 250]; c = corr(*zip(*pairs))
+    lead = [who.get(x[3], x[3]) for x in sure[:3]]; named = lead[0] if len(lead) == 1 else ", ".join(lead[:-1]) + " and " + lead[-1] if lead else ""
+    return dict(season=season, ready=True, answer=(f"Only a few stand out from the noise. Of {len(rows)} regular players, we can say with some confidence that {len(sure)} make their team better: {named}" + (" lead the list." if len(sure) > 1 else ".") if len(sure) > luck * 1.5 else f"The data cannot say. Of {len(rows)} regular players, no more stand out than luck would produce."), sections=[
+        dict(chart=dict(kind="dots", title="Points a player adds per 40 minutes, given everyone else on court", sub=f"The top twelve of {len(rows)} players with at least {ENOUGH:,} minutes in {word(len(ys))} seasons. Zero is an average player. Grey bars show the likely range.", unit="sign1", zero=True, rows=[dict(t=who.get(p, p), v=v, r=[v - 1.96 * e, v + 1.96 * e], team=club[p], on=v - 1.96 * e > 0, note=f"{m:,.0f} min") for v, e, m, p in rows[:12]]),
+             text=["Look at the bars, not the order. They overlap so much that the player in tenth place could easily be better than the one in first. Orange marks players whose whole range is above average.", f"Among {len(rows)} players, luck alone would put about {max(1, round(luck))} in orange. We found {len(sure)}."]),
+        dict(title="How it works", text=["Ordinary plus-minus counts the score while a player is on court, so it flatters anyone with good teammates. This version looks at every stretch of play and splits the credit among all ten players at once.", "It also pulls everyone toward average, and more so with less playing time. A short hot spell will not top this list."]),
+        dict(title="Does it last?", text=[f"{'A little' if c[1] > 0 else 'Not clearly'}. Measured one season at a time, a player’s number has a correlation of {sg(c[0])} with the next season’s, where 0 means no link and 1 a perfect one. One season is mostly noise, which is why this page uses {word(len(ys))}."]),
+        dict(title="What this cannot tell you", text=["It does not say why. A player may help through defence, screens or passing, or because the coach uses them in the right moments.", "Players who are nearly always on court together are hard to tell apart, so some credit may belong to a teammate.", "Players without enough minutes, including many newcomers, are not listed."])],
+        data=dict(sure=len(sure), players=len(rows), corr=c, pairs=len(pairs)))
+
 if __name__ == "__main__":
     import json, sys
     con = store.connect("euroleague.db"); y = int(sys.argv[1]) if len(sys.argv) > 1 else 2026
-    for f in (midrange, timeouts, clutch): d = f(con, y); print(f.__name__, d["answer"], *(t for s in d["sections"] for t in s["text"]), json.dumps(d.get("data"), default=float), sep="\n  ")
+    for f in (lift, feeds, fouls, tired, clutch, timeouts, midrange): d = f(con, y); print(f.__name__, d["answer"], *(t for s in d["sections"] for t in s["text"]), json.dumps(d.get("data"), default=float), sep="\n  ")
