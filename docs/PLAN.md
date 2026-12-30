@@ -7,7 +7,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | # | Item | Kind | Status |
 |---|---|---|---|
 | 0 | Matchday page | Page | Done |
-| 1 | Past seasons in the database | Groundwork | Loaded, see below |
+| 1 | Past seasons in the database | Groundwork | Done |
 | 2 | Shot maps | Page | Done |
 | 3 | Opponent scouting sheet | Page | Done |
 | 4 | Lineup explorer | Page | Done |
@@ -37,8 +37,10 @@ Left to do:
 
 Left to do:
 
-- [ ] Fit the in-game win model on past seasons and test it on this one.
-- [ ] Check that the baskets add up to the final score in past seasons. The build only checks the season it shows.
+- [x] Fit the in-game win model on past seasons and test it on this one. It did not beat the page's model, so the page is unchanged. See [METHODS.md](METHODS.md#in-game-win-chances-tested-on-past-seasons).
+- [x] Check that the baskets add up to the final score in past seasons. They do in all 1,063 games.
+- [ ] Before next season starts: the win model learns from the current season only, so it will be poor in the first rounds. Start from past seasons and move to the new one as games come in.
+- [ ] Owner: should the win chance include which team is stronger? More accurate in past seasons, but the chart would no longer start near even.
 
 ## 2. Shot maps
 

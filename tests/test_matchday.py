@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, lineups, scouting, shotmaps, store
+from euroleague import analyse, build, lineups, scouting, shotmaps, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -92,6 +92,13 @@ class T(unittest.TestCase):
     def test_overtime_clock(self):
         d = {q: [] for q in store.QUARTERS}; d["ExtraTime"] = [row("BP"), row("3FGM", "A", "04:00", 3), row("EP"), row("BP"), row("2FGM", "A", "05:00", 5)]
         self.assertEqual([e[1] for e in store.parse_events(d)], [2400, 2460, 2700, 2700, 2700])
+    def test_time_left_is_for_the_current_overtime(self):
+        self.assertEqual(analyse.left(np.array([0, 2399, 2400, 2690, 2700, 2950])).tolist(), [2400, 1, 300, 10, 300, 50])
+    def test_strength_uses_earlier_rounds_only(self):
+        con = store.connect(":memory:"); rows = [(r * 10 + i, r, h, a, 80 + 5 * r, 80) for r in range(1, 7) for i, (h, a) in enumerate((("A", "B"), ("C", "D")))]
+        con.executemany("insert into games(season,game,round,phase,played,home,away,home_pts,away_pts,neutral) values(1,?,?,'RS',1,?,?,?,?,0)", rows); before = wintest.strength(con, 1)
+        con.execute("update games set home_pts=10 where round>=5"); after = wintest.strength(con, 1)
+        self.assertEqual({g // 10 for g in before}, {4, 5, 6}); self.assertEqual([before[g] for g in (40, 41, 50, 51)], [after[g] for g in (40, 41, 50, 51)]); self.assertNotEqual(before[60], after[60])
     def test_every_page_has_its_marks(self):
         for file, _, template, _ in build.PAGES:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
