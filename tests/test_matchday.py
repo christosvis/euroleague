@@ -151,11 +151,21 @@ class T(unittest.TestCase):
             if "/E2006/" in url: raise RuntimeError("down")
             return real(url)
         con = store.connect(":memory:"); new, _, _, warn = store.update(con, 2030, get); self.assertEqual(len(new), 1); self.assertTrue(any("2006" in w for w in warn))
+    def test_logos_are_kept_and_never_stop_an_update(self):
+        con = store.connect(":memory:"); asked = []; club = lambda c, u: dict(club=dict(code=c, images=dict(crest=u)))
+        def png(url):
+            asked.append(url)
+            if "bad" in url: raise RuntimeError("down")
+            return b"\x89PNG" + url.encode()
+        data = lambda u: dict(data=[dict(local=club("AAA", u), road=dict(club=dict(code="BBB")))])
+        self.assertEqual(store.save_logos(con, 2030, data("a"), None, png), []); store.save_logos(con, 2030, data("a"), None, png); self.assertEqual(asked, ["a?width=96"])
+        self.assertEqual(len(store.save_logos(con, 2030, data("bad"), None, png)), 1); self.assertEqual([tuple(r) for r in con.execute("select team,url from logos")], [("AAA", "a")])
+        store.save_logos(con, 2030, data("new"), None, png); self.assertEqual(con.execute("select url from logos").fetchone()[0], "new")
     def test_every_page_has_its_marks(self):
         for file, template in [(p[0], p[2]) for p in build.PAGES + build.ARTICLES + [build.LIST]]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
             for mark in ("/*DATA*/null", "<!--NAV-->"): self.assertEqual(html.count(mark), 1, f"{template} {mark}")
-            self.assertEqual(build.nav(file).count("aria-current"), 1); self.assertNotIn("github", (html + build.nav(file)).lower())
+            self.assertEqual(html.count("/*LOGO*/"), int("logo(" in html), template); self.assertEqual(build.nav(file).count("aria-current"), 1); self.assertNotIn("github", (html + build.nav(file)).lower())
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))

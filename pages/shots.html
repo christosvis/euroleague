@@ -25,6 +25,7 @@ footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--sof
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:4px;max-width:250px;display:none}[hidden]{display:none!important}
 @media(max-width:860px){main,.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.pick label:last-child{grid-column:1/-1}.figs{gap:18px}.seg{width:100%}.seg button{flex:1;padding:0 6px}.opt label{flex:1 1 140px}}
+#list td{vertical-align:middle}
 </style></head><body><div id="tip" role="status"></div>
 <!--NAV-->
 <header class="hero"><div class="pick"><label>Team<select id="team"></select></label><label>Player<select id="player"></select></label><label>Find a player<input id="find" list="all" placeholder="Type a name" autocomplete="off"><datalist id="all"></datalist></label></div>
@@ -35,6 +36,7 @@ footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--sof
 <footer><p>Points per shot counts two and three-pointers. Free throws are not in the shot data, which undersells shots at the rim. The feed does not record how close the defender was. At the rim means within 1.25 m of the hoop, and short twos within 3 m. Backcourt heaves count in the numbers but fall outside the map. On maps against the league, one spot can look hot or cold by luck alone, so trust the table by area first.</p><p id="built"></p></footer>
 <script>
 {
+/*LOGO*/
 const D=/*DATA*/null,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pct=x=>Math.round(x*100)+'%',tip=$('tip');
 /*COURT*/
 const show=(e,h)=>{tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,e.clientX+12))+'px';tip.style.top=Math.max(6,e.clientY-tip.offsetHeight-12)+'px'};
@@ -47,12 +49,12 @@ const pl=st.player>=0,tm=st.team>=0&&!pl,who=pl?P[st.player][1]:tm?T[st.team][1]
 if(league&&st.mode==='diff'||!pl&&st.mode==='dots')st.mode='pps';
 const all=S.filter(kind),mine=pl?all.filter(s=>s.p===st.player):tm?all.filter(s=>(st.side==='for'?s.t:s.o)===st.team):all,me=sum(mine),lg=sum(all);
 $('side').hidden=!tm;$('mode').hidden=league;for(const b of $('mode').children){b.hidden=b.dataset.v==='dots'&&!pl;b.setAttribute('aria-pressed',b.dataset.v===st.mode)}for(const b of $('side').children)b.setAttribute('aria-pressed',b.dataset.v===st.side);
-$('team').value=st.team;fillPlayers();$('player').value=st.player;$('kind').value=st.kind;$('name').textContent=tm&&st.side==='against'?who+' on defence':who;document.title=(league?'Euroleague':who)+' shot map';
+$('team').value=st.team;fillPlayers();$('player').value=st.player;$('kind').value=st.kind;$('name').innerHTML=(tm?logo(T[st.team][0]):'')+esc(tm&&st.side==='against'?who+' on defence':who);document.title=(league?'Euroleague':who)+' shot map';
 // one plain sentence: the area where this shot mix differs most from the league
 let say='';if(me.n){if(league){const o=Z.map((z,i)=>[z[0],lg.z[i][0]?lg.z[i][1]/lg.z[i][0]:null]).filter(z=>z[1]!=null).sort((a,b)=>b[1]-a[1]);say=`Every ${st.kind==='all'?'':{2:'two-point ',3:'three-point '}[st.kind]}shot through round ${D.round}. ${o[0][0].replace('At the','Shots at the')} pay best at ${o[0][1].toFixed(2)} points each; ${o.at(-1)[0].toLowerCase()} pay least at ${o.at(-1)[1].toFixed(2)}.`}
 else if(me.n<30)say=`Only ${me.n} shot${me.n===1?'':'s'}, so read this map as a record and not a pattern.`;
 else{const g=Z.map((z,i)=>[z[0].toLowerCase(),me.z[i][0]/me.n,lg.z[i][0]/lg.n]).sort((a,b)=>Math.abs(b[1]-b[2])-Math.abs(a[1]-a[2]))[0];const v=pl?'takes':st.side==='for'?'take':'allow';say=`${pct(g[1])} of the shots ${pl?'he':'they'} ${v} ${g[0]==='at the rim'?'are at the rim':'are '+g[0]}, ${Math.abs(g[1]-g[2])<.02?'about the same as':g[1]>g[2]?'more than':'fewer than'} the league's ${pct(g[2])}.`}}else say='No shots of this kind.';
-$('say').textContent=(pl?`${T[P[st.player][2]][1]}. `:'')+say;
+$('say').innerHTML=(pl?`${logo(T[P[st.player][2]][0])}${esc(T[P[st.player][2]][1])}. `:'')+esc(say);
 const ex=pl?P[st.player][3]:null;$('figs').innerHTML=[[me.n.toLocaleString('en-GB'),'shots'],[me.n?me.pps.toFixed(2):'–',league?'points per shot':`points per shot (league ${lg.pps.toFixed(2)})`],...(ex!=null&&st.kind==='all'?[[(ex>=0?'+':'−')+Math.abs(ex).toFixed(0),'points against an average player taking the same shots']]:[])].map(f=>`<div><b>${f[0]}</b><span>${f[1]}</span></div>`).join('');
 // map. Turned half a circle from the feed (x to -x) so that left and right stay true with the hoop on top.
 const R=pl?80:tm?66:52,few=pl?4:tm?8:10,c=$('court');c.setAttribute('viewBox','-825 -170 1650 1135');c.setAttribute('aria-label',`Shot map for ${who}. The table by area gives the same information in numbers.`);let o='';
@@ -63,7 +65,7 @@ $('key').innerHTML=st.mode==='dots'?sw('var(--c1)','Made','o')+`<span><i class="
 $('zones').innerHTML=`<table><tr><th>Area</th><th class="r">Shots</th><th class="r">Share</th><th class="r">Points per shot</th></tr>${Z.map((z,i)=>{const[n,p]=me.z[i],[ln,lp]=lg.z[i];if(!ln)return'';return`<tr><td>${z[0]}</td><td class="r">${n.toLocaleString('en-GB')}</td><td class="r">${me.n?pct(n/me.n):'–'}${league?'':`<small>league ${pct(ln/lg.n)}</small>`}</td><td class="r">${n?(p/n).toFixed(2):'–'}${league?'':`<small>league ${(lp/ln).toFixed(2)}</small>`}</td></tr>`}).join('')}</table>`;
 // who else to look at
 if(pl)$('list').innerHTML='';else{const by=new Map;for(const s of mine){const k=tm&&st.side==='for'?s.p:s.t;if(tm&&st.side==='against')continue;const b=by.get(k)||[0,0];b[0]++;b[1]+=s.pts;by.set(k,b)}
-const rows=[...by].sort((a,b)=>tm?b[1][0]-a[1][0]:b[1][1]/b[1][0]-a[1][1]/a[1][0]).slice(0,tm?8:20);$('list').innerHTML=rows.length?`<h2>${tm?'Most shots':'Teams by points per shot'}</h2><table><tr><th>${tm?'Player':'Team'}</th><th class="r">Shots</th><th class="r">Points per shot</th></tr>${rows.map(([k,[n,p]])=>`<tr><td><button data-go="${tm?'player-'+P[k][0]:'team-'+T[k][0]}">${esc(tm?P[k][1]:T[k][1])}</button></td><td class="r">${n.toLocaleString('en-GB')}</td><td class="r">${(p/n).toFixed(2)}</td></tr>`).join('')}</table>`:''}
+const rows=[...by].sort((a,b)=>tm?b[1][0]-a[1][0]:b[1][1]/b[1][0]-a[1][1]/a[1][0]).slice(0,tm?8:20);$('list').innerHTML=rows.length?`<h2>${tm?'Most shots':'Teams by points per shot'}</h2><table><tr>${tm?'':'<th class="r" aria-label="Position">#</th>'}<th>${tm?'Player':'Team'}</th><th class="r">Shots</th><th class="r">Points per shot</th></tr>${rows.map(([k,[n,p]],i)=>`<tr>${tm?'':`<td class="r mut">${i+1}</td>`}<td><button data-go="${tm?'player-'+P[k][0]:'team-'+T[k][0]}">${tm?'':logo(T[k][0])}${esc(tm?P[k][1]:T[k][1])}</button></td><td class="r">${n.toLocaleString('en-GB')}</td><td class="r">${(p/n).toFixed(2)}</td></tr>`).join('')}</table>`:''}
 };
 const played=T.map((_,t)=>new Set);for(const s of S)played[s.t].add(s.p);
 let filled=null;const fillPlayers=()=>{if(filled===st.team)return;filled=st.team;const l=st.team<0?P.map((_,i)=>i):[...played[st.team]].sort((a,b)=>P[a][1].localeCompare(P[b][1]));$('player').innerHTML=`<option value="-1">${st.team<0?'All players':'Whole team'}</option>`+l.map(i=>`<option value="${i}">${esc(P[i][1])}</option>`).join('')};
@@ -75,7 +77,7 @@ $('player').addEventListener('change',e=>go(+e.target.value>=0?'player-'+P[e.tar
 $('find').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase(),i=P.findIndex(p=>p[1].toLowerCase()===v);if(i>=0){e.target.value='';e.target.blur();go('player-'+P[i][0])}});
 $('find').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value.trim().toLowerCase(),i=v?P.findIndex(p=>p[1].toLowerCase().includes(v)):-1;if(i>=0){e.target.value='';e.target.blur();go('player-'+P[i][0])}});
 $('side').addEventListener('click',e=>{const v=e.target.dataset.v;if(v)go('team-'+T[st.team][0]+(v==='against'?'-allowed':''))});$('mode').addEventListener('click',e=>{if(e.target.dataset.v){st.mode=e.target.dataset.v;draw()}});$('kind').addEventListener('change',e=>{st.kind=e.target.value;draw()});
-$('list').addEventListener('click',e=>{const g=e.target.dataset.go;if(g){go(g);scrollTo({top:0})}});addEventListener('hashchange',route);
+$('list').addEventListener('click',e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(g){go(g);scrollTo({top:0})}});addEventListener('hashchange',route);
 $('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})} from ${D.games.length} games.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague's public API. Unofficial page.`;route();
 }
 </script></body></html>
