@@ -65,6 +65,10 @@ def plays(con, season):
 # ---------- win probability inside a game ----------
 def feat(m, left): return np.c_[m / np.sqrt(left / 60 + .15), m / 40, np.sqrt(left / 2400)]
 
+def left(t):
+    """Seconds left in regulation, or in the current overtime."""
+    return np.where(t < 2400, 2400 - t, 300 - (t - 2400) % 300)
+
 def margins(con, season):
     """{game: (times, home margins)} in clock order."""
     return {g: tuple(np.array([(t, h - a) for _, t, _, _, _, h, a in sorted(rows, key=lambda r: (r[1], r[0]))]).T) for g, rows in plays(con, season).items()}
@@ -79,7 +83,7 @@ def curves(con, season, games):
     for g in games:
         t, m = ev[g["game"]]; end = int(t.max()); won = g["home_pts"] > g["away_pts"]
         move = np.diff(m) != 0; keep = np.r_[True, move] | np.r_[move, True]; t, m = t[keep], m[keep]      # last moment before each score too, so the clock counts
-        p = model.predict_proba(feat(m.astype(float), np.where(t < 2400, 2400.0 - t, end - t)))[:, 1]
+        p = model.predict_proba(feat(m.astype(float), np.where(t < end, left(t), 0.0)))[:, 1]
         live = t < end; wp = np.where(live, p if won else 1 - p, 1); i = int(wp.argmin()); behind = np.where(live, -m if won else m, 0)
         pts = [[int(a), round(float(b), 3), int(c)] for a, b, c in zip(t, p, m)]
         if pts[-1][0] < end: pts.append([end, float(won), int(m[-1])])

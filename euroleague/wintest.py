@@ -8,6 +8,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from . import analyse as A, store
+from .analyse import left
 
 EVEN = np.arange(0, 2400, 30)                         # every half minute, as the page's model has always used
 LATE = np.unique(np.r_[EVEN, np.arange(2285, 2400, 5)])          # and every five seconds in the last two minutes
@@ -29,8 +30,6 @@ def table(con, season, grid):
         at = np.r_[grid, np.arange(2400, end, 30)]; p = pre.get(g, np.nan)
         rows.append(np.c_[np.full(len(at), season * 1000 + g), at, m[np.searchsorted(t, at, side="right") - 1], np.full(len(at), won), np.full(len(at), np.log(p / (1 - p)))])
     return np.vstack(rows).astype(float)
-
-def left(t): return np.where(t < 2400, 2400 - t, 300 - (t - 2400) % 300)
 
 def scaled(c):
     return lambda d: np.c_[d[:, 2] / np.sqrt(left(d[:, 1]) / 60 + c), d[:, 2] / 40, np.sqrt(left(d[:, 1]) / 2400)]
