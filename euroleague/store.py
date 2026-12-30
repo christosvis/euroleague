@@ -20,6 +20,7 @@ create table if not exists shots(season int, game int, seq int, team text, playe
 create table if not exists box(season int, game int, team text, player text, starter int, seconds int, points int,
   fga int, plus_minus int, primary key(season,game,player));
 create table if not exists players(player text primary key, name text);
+create table if not exists logos(team text primary key, url text, png blob);
 """
 
 def connect(path):
@@ -30,13 +31,13 @@ def when(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 def this_season(t): return t.year if t.month >= 8 else t.year - 1      # start year: 2026 means 2026-27
 
-def fetch(url, tries=5):
+def fetch(url, tries=5, read=json.loads):
     """One polite request. Waits as long as the server asks when it says slow down."""
     for k in range(tries):
         time.sleep(GAP)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "python-client"}), timeout=30) as r:
-                return json.loads(r.read())
+                return read(r.read())
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 wait = max(int(e.headers.get("retry-after") or 0), 10) + 2
@@ -136,9 +137,27 @@ def load_game(con, g, parts, fetched=None):
         con.executemany("insert into raw values(?,?,?,?,?)", [(s, c, p, stamp, gzip.compress(json.dumps(parts[p]).encode())) for p in PARTS])
     return bad
 
-def update(con, season, get=fetch):
+def save_logos(con, season, data, get, png):
+    """Club logos, 96 pixels wide. This season's are fetched again when their address changes, older clubs' only once. Returns warnings."""
+    links = lambda clubs: {c["code"]: (c.get("images") or {}).get("crest") for c in clubs}
+    have = dict(con.execute("select team,url from logos")); want = links(g[s]["club"] for g in data["data"] for s in ("local", "road")); warn = []
+    for y in range(season - 1, season - 4, -1):
+        if {r[0] for r in con.execute("select home from games where season=?", (y,))} - have.keys() - want.keys():
+            try: want = links(c for c in get(f"{API}/E{y}/clubs")["data"] if c["code"] not in have) | want
+            except (RuntimeError, urllib.error.HTTPError, KeyError) as e: warn.append(f"no club list for season {y}: {e}")
+    for t, url in want.items():
+        if not url or have.get(t) == url: continue
+        try:
+            b = png(url + "?width=96")
+            if b[:4] != b"\x89PNG": raise RuntimeError("not a PNG")
+            with con: con.execute("insert or replace into logos values(?,?,?)", (t, url, b))
+        except urllib.error.HTTPError as e: warn.append(f"no logo for {t}: {e}")
+        except RuntimeError as e: warn.append(f"no logo for {t}, trying the rest next time: {e}"); break      # a slow picture server must not hold up the results
+    return warn
+
+def update(con, season, get=fetch, png=lambda url: fetch(url, read=bytes)):
     """Fetch the schedule, then every finished game we lack. Returns (new, corrected, waiting, warnings)."""
-    save_games(con, season, get(f"{API}/E{season}/games?limit=1000"))
+    data = get(f"{API}/E{season}/games?limit=1000"); save_games(con, season, data)
     new, fixed, waiting, warn = [], [], [], []
     for y in range(min(FIRST, season - 3), season):       # earlier results only, for the usual home advantage
         if con.execute("select 1 from games where season=?", (y,)).fetchone(): continue
@@ -156,7 +175,7 @@ def update(con, season, get=fetch):
         if any(not parts[p] for p in PARTS) or parts["PlaybyPlay"].get("Live") or parts["Boxscore"].get("Live"): waiting.append(f"{label}: stats not final yet"); continue
         bad = load_game(con, g, parts); (fixed if c in have else new).append(label); print("  " + label, flush=True)
         warn += [f"{label}: {b}" for b in bad]
-    respell(con, season)
+    respell(con, season); warn += save_logos(con, season, data, get, png)
     return new, fixed, waiting, warn
 
 def missing(con, season):

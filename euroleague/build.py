@@ -44,8 +44,22 @@ def nav(current):
     links = [f'<a href="{"./" if f == "index.html" else f}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
     return "<nav>" + "".join(links) + "</nav>"
 
-def write(file, template, data):
+# Team logos: pages call logo(code or name) in front of a team's name. Clubs without one just get no picture.
+LOGO_CSS = ".logo{height:1.25em;width:1.25em;object-fit:contain;vertical-align:-.28em;margin-right:.4em;display:inline-block;background:#fff;border-radius:4px;padding:1px;box-sizing:border-box}.gap .logo{margin-left:.25em}h1 .logo{height:1em;width:1em;vertical-align:-.14em;margin-right:.3em}"
+LOGO_JS = "const LOGO=%s,logo=t=>LOGO[t]?`<img class=\"logo\" src=\"logos/${LOGO[t]}.png\" alt=\"\">`:'';"
+
+def logos(con, season):
+    """Write the logo files and return {code or name: code}."""
+    (SITE / "logos").mkdir(exist_ok=True); png = dict(con.execute("select team,png from logos")); out = {}
+    for t, b in png.items(): (SITE / "logos" / f"{t}.png").write_bytes(b)
+    for s in ("home", "away"):
+        for t, n in con.execute(f"select distinct {s},{s}_name from games where season between ? and ? order by season", (season - 3, season)):
+            if t in png: out[t] = out[n] = t
+    return out
+
+def write(file, template, data, logo={}):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8").replace("/*COURT*/", (ROOT / "pages" / "court.js").read_text(encoding="utf-8"))
+    html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
     for mark in ("/*DATA*/null", "<!--NAV-->"):
         if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
     body = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
@@ -53,11 +67,11 @@ def write(file, template, data):
     print(f"Built site/{file}")
 
 def build(con, season):
-    SITE.mkdir(exist_ok=True); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
+    SITE.mkdir(exist_ok=True); logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []
     for file, title, template, data, day in ARTICLES:
         d = data(con, season); write(file, template, common | d); listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
     write(LIST[0], LIST[2], common | dict(articles=listed))
-    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}))
+    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo)
     loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
     (SITE / "loaded.json").write_text(json.dumps(dict(season=season, built=common["built"], games=loaded)), encoding="utf-8")     # for clock.py

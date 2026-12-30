@@ -58,13 +58,14 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 - **Say how sure you are.** Compare every model with a simple baseline. Do not rank players on tiny samples; state the minimum used.
 - **Do not copy code** from `giasemidis/euroleague_api` (GPLv3 or a paid licence) or from the other repos listed in the plan, which had no licence file when checked in December 2026.
 - **No secrets.** The site is static and public, so nothing in a page or this repo is private. Anything that needs an API key needs the owner's decision first.
-- **No official logos, crests or player photos.** The rights are not ours.
+- **No player photos.** The rights are not ours. Club logos are the owner's decision (30 December 2026): use them only as a small mark in front of a team's name, through `logo(code or name)`. They belong to the clubs, so never edit or recolour them, and never commit the files.
 
 ## Page conventions
 
 - One HTML file with its own CSS and JavaScript, and no framework. It must contain `<!--NAV-->` once and `/*DATA*/null` once; the build fills both in. A page that draws a court also has `/*COURT*/`, which the build replaces with `pages/court.js`.
 - **No links to GitHub on the pages.** The site will move to its own address. A test checks this.
 - If you change the scouting sheet, print a few teams and a few comparisons to PDF. Each must stay on one page, on A4 and US Letter.
+- A page that names teams has `/*LOGO*/` as the first line of its script. The build puts the `logo` function there and writes the pictures to `site/logos/`. A club without a logo shows its name alone.
 - Escape names from the API before putting them in HTML (`esc` in `pages/matchday.html`).
 - Use the CSS variables at the top of `pages/matchday.html`: orange for the header, blue for data, orange for the contrast. Text is never coloured by series.
 - Show times in the visitor's time zone. Round dates in the data are UTC.
