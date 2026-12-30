@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, lineups, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, build, clock, lineups, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -120,6 +120,22 @@ class T(unittest.TestCase):
         self.assertNotIn("A have won", all_)      # an unbeaten record already says it
         self.assertEqual(recap.write(dict(r, games=[dict(h="A", a="B", tip="")]), None, [], True), []); self.assertEqual(recap.runs([("3", "A", "B", 1, 2), ("1", "A", "B", 2, 1), ("2", "A", "B", 2, 1), ("4", "B", "A", 9, 1)]), {"A": -2, "B": 2})
         self.assertNotIn("record", " ".join(recap.write(dict(r, phase="PO"), None, [], True)))
+    def test_clock(self):
+        at = lambda s: store.when(f"2026-12-{s}:00Z"); tip = at("30T19:00"); game = lambda played, code=1: [(code, tip, played)]; look = clock.look; fresh = at("30T06:05")
+        self.assertEqual(look(game(False), set(), fresh, at("30T06:20")), (False, 360))        # far off
+        self.assertEqual(look(game(False), set(), fresh, at("30T19:30")), (False, 60))         # lands before the first look at 20:45
+        self.assertEqual(look(game(False), set(), fresh, at("30T20:50")), (False, 15))         # still playing
+        self.assertEqual(look(game(True), set(), fresh, at("30T21:05")), (True, 15))           # finished, not on the site
+        self.assertEqual(look(game(True), {1}, at("30T21:10"), at("30T21:20")), (False, 360))  # done for tonight
+        self.assertEqual(look(game(True), set(), at("30T21:10"), at("31T00:30")), (False, 60)) # stats never came: leave it to the morning
+        self.assertEqual(look(game(True), {1}, at("30T21:10"), at("31T06:01")), (True, 360))   # the daily update
+        self.assertEqual(look([], set(), at("31T06:05"), at("31T06:20"))[0], False)
+    def test_clock_survives_a_failed_look(self):
+        with mock.patch.object(store, "fetch", side_effect=RuntimeError("down")), mock.patch.dict("os.environ", {"GITHUB_OUTPUT": ""}), mock.patch("sys.stdout", new_callable=io.StringIO) as out: clock.main()
+        self.assertIn("Next look in 60 minutes", out.getvalue())
+    def test_clock_timers_match_the_workflow(self):
+        text = (build.ROOT / ".github/workflows/clock.yml").read_text(encoding="utf-8")
+        self.assertIn(f"options: {json.dumps([str(w) for w in sorted(clock.TIMERS)])}", text)
     def test_every_page_has_its_marks(self):
         for file, _, template, _ in build.PAGES:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
