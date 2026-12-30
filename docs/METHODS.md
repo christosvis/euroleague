@@ -12,6 +12,12 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 | Shot areas | Rim within 1.25 m, short twos within 3 m, mid-range beyond that, corner threes up to 1.475 m out from hoop level, non-corner threes the rest | Totals match the database for all 20 teams, both directions, and all 311 players. On maps, spots under 10 shots (league), 8 (team) or 4 (player) are grey. |
 | On-court difference | Team margin per 40 minutes with a player minus without him | Lineups match official plus-minus in 99.1% of player-games, and the lineup explorer in all of them. Teammates affect it heavily. |
 
+## Round recap
+
+Sentences are put together by `euroleague/recap.py` from the numbers already on the matchday page. There is no language model. A sentence appears only when its fact is worth telling: a team given 60% or more lost, a comeback from 12 down, a margin of 20, overtime, four wins or five losses in a row, a top-six chance that moved by 5 points. The game in the headline is not told twice as a comeback.
+
+On 30 December 2026 every claim in the recaps of rounds 1 to 20 was compared with the stored results or the page's own numbers by a separate script. None was wrong.
+
 ## Scouting sheet
 
 | Number | How it is made | Check |

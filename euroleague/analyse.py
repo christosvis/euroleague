@@ -5,6 +5,7 @@ from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
+from . import recap
 from .store import names, when
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -191,6 +192,7 @@ def report(con, season):
             shot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_all, max(20, 6 * n), 8)],
             onoff=[label(r, "min", "on", "off", "v") for r in on_off(c_all, tgames[tgames.game.isin(past)], n, 8)],
             rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record))))
+        rounds[-1]["recap"] = recap.write(rounds[-1], rounds[-2] if len(rounds) > 1 else None, [(g["tip"], name[g["home"]], name[g["away"]], g["home_pts"], g["away_pts"]) for g in upto], n == numbers[-1])
         prev = o
     ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)
     if len(ps): print(f"Forecasts this season: {sum(r[0] for r in record)} of {len(ps)} winners picked, error {np.mean((ps - ys) ** 2):.3f} (a coin flip is 0.250)")
