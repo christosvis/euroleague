@@ -47,5 +47,6 @@ Common event types: `2FGM` `2FGA` `3FGM` `3FGA` `FTM` `FTA` (made, missed), `AS`
 - Early-season attendance can be 0 when unknown.
 - Every stored game passes four checks (`store.problems`): final score from the events, points from the box score, number of shots, and complete starting fives.
 - Results from 2006-07 on are known to load. Play-by-play, shots and box scores for 2023-24 to 2025-26 pass all four checks in every game. Older seasons have only been spot-checked.
+- Player positions (Guard, Forward, Center) and current clubs come from `/seasons/E2026/people?personType=J`, kept in the `roster` table and fetched at every update. A player's id in the box scores is `P` plus `person.code`. The `picks` table holds the saved fantasy picks, see [METHODS.md](METHODS.md#fantasy-picks).
 - Club logos come from `images.crest` in the schedule and the club lists, asked for at 96 pixels. They are kept in the `logos` table and fetched again only when their address changes.
 - Names are spelled differently from season to season (PJ Dozier, Perry Dozier Jr.). `store.respell` keeps the spelling of the season updated last, which is the current one in the workflow. Match players by code, never by name.

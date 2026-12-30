@@ -21,6 +21,8 @@ The [lineup explorer](https://christosvis.github.io/euroleague/lineups.html) sho
 
 The [similar players page](https://christosvis.github.io/euroleague/similar.html) finds who plays most like any player, this season or in the three before it.
 
+The [fantasy page](https://christosvis.github.io/euroleague/fantasy.html) picks ten players for the next round, and keeps an open record of how earlier picks did.
+
 [docs/PLAN.md](docs/PLAN.md) lists what gets built next.
 
 ## Run it yourself

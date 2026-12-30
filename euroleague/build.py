@@ -53,6 +53,10 @@ def clutch(con, season):
     from . import articles
     return articles.clutch(con, season)
 
+def picks(con, season):
+    from . import fantasy
+    return fantasy.report(con, season)
+
 def homecourt(con, season):
     from . import homecourt
     return homecourt.report(con, season)
@@ -62,7 +66,8 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("shots.html", "Shot maps", "shots.html", shots),
          ("scout.html", "Scouting", "scout.html", scout),
          ("lineups.html", "Lineups", "lineups.html", lineups),
-         ("similar.html", "Similar players", "similar.html", similar)]
+         ("similar.html", "Similar players", "similar.html", similar),
+         ("fantasy.html", "Fantasy", "fantasy.html", picks)]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
 ARTICLES = [("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
             ("passing.html", "Who feeds whom?", "article.html", feeds, "2026-12-30"),
@@ -75,11 +80,11 @@ ARTICLES = [("impact.html", "Which players make their team better?", "article.ht
 LIST = ("articles.html", "Articles", "articles.html")
 
 # Light, dark or the device's own setting, remembered in this browser. It sits in the menu so that it runs before the page is drawn.
-THEME = """<label class="theme">Theme<select id="theme"><option value="">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label><script>
+THEME = """<label class="theme"><span>Theme</span><select id="theme" aria-label="Theme"><option value="">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label><script>
 {const s=document.getElementById('theme'),r=document.documentElement,set=v=>{if(v)r.dataset.theme=v;else delete r.dataset.theme;s.value=v};let v='';try{v=localStorage.getItem('theme')}catch{}set(v==='light'||v==='dark'?v:'');
 s.addEventListener('change',()=>{set(s.value);try{s.value?localStorage.setItem('theme',s.value):localStorage.removeItem('theme')}catch{}})}
 </script>"""
-THEME_CSS = ".theme{margin:0 0 0 auto;display:flex;flex:none;font-weight:400;align-items:center;gap:8px;min-height:44px;font-size:14px}.theme select{display:inline-block;width:auto;min-height:0;margin:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mut);border-radius:4px;height:32px;padding:0 4px}@media print{.theme{display:none!important}}"
+THEME_CSS = ".theme{margin:0 0 0 auto;display:flex;flex:none;font-weight:400;align-items:center;gap:8px;min-height:44px;font-size:14px}.theme select{display:inline-block;width:auto;min-height:0;margin:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mut);border-radius:4px;height:32px;padding:0 4px}@media(max-width:560px){.theme span{display:none}}@media print{.theme{display:none!important}}"
 
 def nav(current):
     here = LIST[0] if current in [a[0] for a in ARTICLES] else current      # inside an article, Articles is marked but still a way back
@@ -117,5 +122,7 @@ def build(con, season):
         if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
     write(LIST[0], LIST[2], common | dict(articles=listed))
     for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo)
+    from . import fantasy
+    (SITE / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us
     loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
     (SITE / "loaded.json").write_text(json.dumps(dict(season=season, built=common["built"], games=loaded)), encoding="utf-8")     # for clock.py
