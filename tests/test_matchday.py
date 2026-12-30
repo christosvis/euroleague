@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, lineups, scouting, shotmaps, store, wintest
+from euroleague import analyse, build, lineups, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -87,7 +87,7 @@ class T(unittest.TestCase):
         self.assertEqual(team["H"], [140, 2]); self.assertEqual(team["A"], [140, -2])        # close from 2160, when it became 4, to 2300, when it became 6
         self.assertEqual(who["H", "h1"], [40, 0]); self.assertEqual(who["H", "h2"], [100, 2]); self.assertEqual(games["H"], {1})
     def test_names(self):
-        for raw, want in (("LAWSON, A.J.", "A.J. Lawson"), ("MILLER-MCINTYRE, CODI", "Codi Miller-McIntyre"), ("BRISSETT, O'SHAE J", "O'Shae J Brissett"), ("SMITH JR, NICK", "Nick Smith Jr."), ("SHORTS, TJ", "TJ Shorts"), ("BALDWIN IV, WADE", "Wade Baldwin IV")):
+        for raw, want in (("LAWSON, A.J.", "A.J. Lawson"), ("MILLER-MCINTYRE, CODI", "Codi Miller-McIntyre"), ("BRISSETT, O'SHAE J", "O'Shae J Brissett"), ("SMITH JR, NICK", "Nick Smith Jr."), ("SHORTS, TJ", "TJ Shorts"), ("COLE, RJ", "RJ Cole"), ("BALDWIN IV, WADE", "Wade Baldwin IV")):
             self.assertEqual(store.nice(raw), want); self.assertEqual(store.tidy(want), want)
     def test_overtime_clock(self):
         d = {q: [] for q in store.QUARTERS}; d["ExtraTime"] = [row("BP"), row("3FGM", "A", "04:00", 3), row("EP"), row("BP"), row("2FGM", "A", "05:00", 5)]
@@ -99,6 +99,17 @@ class T(unittest.TestCase):
         con.executemany("insert into games(season,game,round,phase,played,home,away,home_pts,away_pts,neutral) values(1,?,?,'RS',1,?,?,?,?,0)", rows); before = wintest.strength(con, 1)
         con.execute("update games set home_pts=10 where round>=5"); after = wintest.strength(con, 1)
         self.assertEqual({g // 10 for g in before}, {4, 5, 6}); self.assertEqual([before[g] for g in (40, 41, 50, 51)], [after[g] for g in (40, 41, 50, 51)]); self.assertNotEqual(before[60], after[60])
+    def test_similar_players_counts(self):
+        con = store.connect(":memory:"); con.execute("insert into games(season,game,round,phase,played,home,away,home_pts,away_pts) values(1,1,1,'RS',1,'H','A',3,2)")
+        con.executemany("insert into box(season,game,team,player,starter) values(1,1,?,?,1)", [("H", "h1"), ("H", "h2"), ("A", "a1")])
+        rows = [(0, "BP", "", ""), (20, "3FGM", "H", "h1"), (22, "AS", "H", "h2"), (40, "2FGA", "A", "a1"), (41, "D", "H", "h2"), (50, "OUT", "H", "h2"), (60, "2FGM", "A", "a1"), (80, "TO", "H", "h1")]
+        con.executemany("insert into events(season,game,seq,t,type,team,player,home_pts,away_pts) values(1,1,?,?,?,?,?,0,0)", [(i, *r) for i, r in enumerate(rows)])
+        con.executemany("insert into shots(season,game,seq,team,player,value,made,x,y) values(1,1,?,?,?,?,?,0,?)", [(0, "H", "h1", 3, 1, 700), (1, "A", "a1", 2, 0, 50), (2, "A", "a1", 2, 1, 400)])
+        d = similar.totals(con, 1).set_index("player"); h1, h2, a1 = d.loc["h1"], d.loc["h2"], d.loc["a1"]
+        self.assertEqual((h1.sec, h2.sec, h1.fed, h1.z4, h2.ast, h2.mates_fgm, h2.drb, h2.drb_chances), (80, 50, 1, 1, 1, 1, 1, 1)); self.assertEqual((a1.z0, a1.z2, a1.fga, h2.op_two, h1.op_two), (1, 1, 2, 1, 2))
+    def test_few_chances_are_pulled_to_the_average(self):
+        n = np.array([400] * 20 + [4]); d = pd.DataFrame({b: n for _, _, b in similar.TRAITS} | {a: (n * np.r_[np.linspace(.1, .5, 20), 1.0]) for _, a, _ in similar.TRAITS if a not in {b for _, _, b in similar.TRAITS}})
+        z, rates = similar.style(d); self.assertEqual(rates.rim.idxmax(), 20); self.assertLess(z[20, 0], z[19, 0])
     def test_every_page_has_its_marks(self):
         for file, _, template, _ in build.PAGES:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")

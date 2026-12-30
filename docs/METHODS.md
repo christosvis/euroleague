@@ -38,7 +38,7 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 
 ## In-game win chances, tested on past seasons
 
-Measured on 30 December 2026: 1,063 games from 2023-24 to 2025-26 and 195 from this season. Error is the Brier score, lower is better. Ranges are 95%, resampling whole games. Repeat it by running the "Test the win chances" workflow, or `uv run python -m euroleague.wintest 2026` with the past seasons loaded.
+Measured on 30 December 2026: 1,063 games from 2023-24 to 2025-26 and 195 from this season. Error is the Brier score, lower is better. Ranges are 95%, resampling whole games. Repeat it by running the "Check on past seasons" workflow, or `uv run python -m euroleague.wintest 2026` with the past seasons loaded.
 
 | Season scored | Learned from other past seasons | Learned from the same season, unseen games |
 |---|---|---|
@@ -54,6 +54,30 @@ Measured on 30 December 2026: 1,063 games from 2023-24 to 2025-26 and 195 from t
 - **Fixed on the way:** time left now counts to the end of the current overtime. Before, a game with two overtimes counted to the end of the last one. Eight past games had that, none this season.
 
 The same-season figures use games from before and after each scored game, so they are a little kinder than a live forecast would be.
+
+## Similar players
+
+| Number | How it is made | Check |
+|---|---|---|
+| Traits | Fourteen rates per season: shares of shots from five areas; plays finished, assists, rebounds, steals and blocks out of the chances while on court; baskets made off a pass; free throws; turnovers | Counts match the box scores for every player this season. Minutes come from substitutions and differ from the official figure by 8.6 minutes at most. |
+| Few chances | Each rate is pulled toward that season's average, more when it rests on few chances. At least 200 minutes. | |
+| Distance | Traits as standard scores within their own season, combined with more weight on those that stay steady for the same player from year to year | See below |
+| Very close, close | Very close: nearer than the typical player is to their own previous season. Close: within nine in ten of those. | Most players have at least one very close match, because there are over 800 player seasons to choose from |
+
+Measured on 30 December 2026. **Does a player's own last season come out near the top?** From this season's numbers, looking through all 247 players of 2025-26, with weights learned from earlier seasons only:
+
+| Measure | Own season in the top ten | Own season first |
+|---|---|---|
+| Chance | 4% | under 1% |
+| Shot areas only | 48% | 10% |
+| Everything but shot areas | 63% | 22% |
+| All traits alike | 79% | 33% |
+| **Steady traits count more (used)** | **82%** | **35%** |
+| Also removing overlap between traits | 84% | 36% |
+
+The same measure gave 85% for each of the two earlier season pairs. It is 79% for the 52 players who changed club, so it is not only picking up a team's system. The last version is slightly better, but its matches cannot be explained trait by trait.
+
+Steals are the least steady trait (correlation 0.53 between seasons) and count least. The measure knows nothing about height, position, speed or defence away from the ball, and says nothing about quality.
 
 ## Known shortcuts
 

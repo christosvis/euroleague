@@ -1,0 +1,35 @@
+name: Check on past seasons
+# The past seasons exist only in the workflow cache, so this has to run here. It reads the database, prints scores and keeps a copy of the similar players page for three days.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [wintest, similar]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/cache/restore@v6
+        with:
+          path: euroleague.db
+          key: euroleague-db-read-only
+          restore-keys: euroleague-db-
+          fail-on-cache-miss: true
+      - run: uv run --locked python -m euroleague.${{ matrix.what }} 2026
+      - if: matrix.what == 'similar'        # the page needs every season, so build it here to look at before merging
+        run: uv run --locked update.py --no-download
+      - if: matrix.what == 'similar'
+        uses: actions/upload-artifact@v7
+        with:
+          name: similar-page
+          path: site/similar.html
+          retention-days: 3

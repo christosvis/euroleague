@@ -23,6 +23,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/shotmaps.py` | Shot areas and the packed shots for the shot maps page |
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
 | `euroleague/lineups.py` | Counts for every five on court, for the lineup explorer |
+| `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
 | `pages/*.html` | One template per page |
@@ -36,7 +37,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 1. Take the first item in the plan marked **Ready**, unless you were given another one. Check that no open pull request already covers it.
 2. Work on a branch named after the item, such as `scouting-sheet`.
 3. Put new analysis in its own module, such as `euroleague/scouting.py`. Reuse `analyse.py` functions; do not copy them.
-4. Add the template to `pages/` and one line to `PAGES` in `euroleague/build.py`. The menu updates itself.
+4. Add the template to `pages/` and one line to `PAGES` in `euroleague/build.py`. The menu updates itself. A page that uses past seasons can be built on GitHub before merging: see `.github/workflows/past.yml`.
 5. Test the model on games it has not seen, and write the result in `docs/METHODS.md`, good or bad.
 6. Run the tests, build the site, and look at the page at 390 px and 1100 px wide, in light and dark mode.
 7. Update the item's status in the plan in the same pull request. If you learned something about the data, add it to `docs/DATA.md`.

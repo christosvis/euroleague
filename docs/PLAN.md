@@ -12,7 +12,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 3 | Opponent scouting sheet | Page | Done |
 | 4 | Lineup explorer | Page | Done |
 | 5 | Live game page | Page | Ready |
-| 6 | Similar player finder | Page | Ready |
+| 6 | Similar player finder | Page | Done |
 | 7 | Automatic round recap | Text | Ready |
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
@@ -80,10 +80,13 @@ Left to do:
 
 ## 6. Similar player finder
 
-- **Shows:** choose a player and see the ten closest by shot locations, usage, playmaking and rebounding, across seasons and EuroCup.
-- **Needs:** item 1, and EuroCup support in `store.py`, where the competition code `E` is fixed today.
-- **Watch for:** pull low-minute players toward the average before comparing. Say which traits made two players match.
-- **Done when:** a player's own previous season usually ranks near the top of his list.
+Live at https://christosvis.github.io/euroleague/similar.html. Ten closest players for anyone with 200 minutes in a season, 2023-24 to now, with the traits they share and a side-by-side view. A player's own previous season is in the top ten 82% of the time. See [METHODS.md](METHODS.md#similar-players).
+
+It needs the past seasons in the workflow cache. Without them it still builds, covers this season only and prints a CHECK message.
+
+Left to do:
+
+- [ ] Add EuroCup players. `store.py` has the competition code `E` fixed today, and three more seasons would have to be downloaded.
 
 ## 7. Automatic round recap
 

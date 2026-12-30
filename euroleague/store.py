@@ -59,6 +59,7 @@ def tidy(name):
     """Capitals inside names: A.J., Miller-McIntyre, O'Shae. Safe to apply twice."""
     name = re.sub(r"(?<=[.\-'’])[a-z](?=[a-z.])", lambda m: m[0].upper(), name)
     name = re.sub(r"\bJr\b\.?", "Jr.", name, flags=re.I)
+    name = re.sub(r"^Rj\b", "RJ", name).replace("Dejulius", "DeJulius").replace("Dibartolomeo", "DiBartolomeo")
     return re.sub(r"\bMc([a-z])", lambda m: "Mc" + m[1].upper(), name)
 
 def names(con): return {p: tidy(n) for p, n in con.execute("select player,name from players")}

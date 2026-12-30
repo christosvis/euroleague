@@ -17,6 +17,8 @@ The [scouting sheets](https://christosvis.github.io/euroleague/scout.html) put e
 
 The [lineup explorer](https://christosvis.github.io/euroleague/lineups.html) shows how a team does with any players on or off court.
 
+The [similar players page](https://christosvis.github.io/euroleague/similar.html) finds who plays most like any player, this season or in the three before it.
+
 [docs/PLAN.md](docs/PLAN.md) lists what gets built next.
 
 ## Run it yourself
