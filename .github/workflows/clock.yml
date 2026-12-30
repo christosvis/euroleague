@@ -1,0 +1,44 @@
+name: Clock
+# Starts "Update the site" soon after games end. Each run waits on a timer, looks once, then starts the next run.
+# GitHub's own schedule was hours late. If this chain ever stops, the next run of update.yml restarts it.
+# To stop it for good, disable this workflow on the Actions page.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes to wait before looking"
+        type: choice
+        options: ["15", "60", "360"]
+        default: "15"
+permissions:
+  contents: read
+  actions: write                 # to start update.yml and the next run of this workflow
+concurrency:                     # only ever one chain: a second one waits here and is replaced by the first one's next run
+  group: clock
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    environment:                 # the wait is this environment's timer. No machine runs meanwhile
+      name: wait-${{ inputs.minutes }}
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check that the timer exists     # without it this workflow would restart itself nonstop
+        id: timer
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          got=$(gh api "repos/$GITHUB_REPOSITORY/environments/wait-$MINUTES" --jq '[.protection_rules[].wait_timer // 0] | max // 0') || exit 0
+          [ "$got" = "$MINUTES" ] || { echo "::error::Environment wait-$MINUTES waits $got minutes. See docs/UPDATES.md."; exit 1; }
+      - uses: actions/checkout@v7
+      - id: look
+        timeout-minutes: 10
+        run: python3 -m euroleague.clock
+      - if: steps.look.outputs.update == 'true'
+        run: gh workflow run update.yml --ref main
+      - name: Start the next run
+        if: ${{ !cancelled() && steps.timer.outcome == 'success' }}     # even when the look failed
+        env:
+          WAIT: ${{ steps.look.outputs.wait || '60' }}
+        run: for i in 1 2 3 4 5; do gh workflow run clock.yml --ref main -f minutes="$WAIT" && exit 0; sleep $((i * 20)); done; exit 1

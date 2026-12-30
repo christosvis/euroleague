@@ -27,6 +27,8 @@ def connect(path):
 def now(): return dt.datetime.now(dt.timezone.utc)
 def when(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 
+def this_season(t): return t.year if t.month >= 8 else t.year - 1      # start year: 2026 means 2026-27
+
 def fetch(url, tries=5):
     """One polite request. Waits as long as the server asks when it says slow down."""
     for k in range(tries):

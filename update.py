@@ -12,8 +12,8 @@ def tell(**kv):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f: f.writelines(f"{k}={v}\n" for k, v in kv.items())
 
 def main():
-    t = dt.date.today(); ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--season", type=int, default=t.year if t.month >= 8 else t.year - 1, help="start year: 2026 means 2026-27")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--season", type=int, default=store.this_season(dt.date.today()), help="start year: 2026 means 2026-27")
     ap.add_argument("--no-download", action="store_true", help="rebuild the pages from stored games")
     ap.add_argument("--no-build", action="store_true", help="only download, for loading a past season")
     ap.add_argument("--open", action="store_true"); a = ap.parse_args(); con = store.connect(build.ROOT / "euroleague.db")

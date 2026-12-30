@@ -31,7 +31,7 @@ The first run downloads the whole season at about one request a second, so allow
 
 ## How it stays up to date
 
-A [GitHub workflow](.github/workflows/update.yml) runs every night and morning. It fetches finished games, checks them against the official scores, rebuilds the site and publishes it. The database is kept in the workflow's cache and is not in this repo.
+A small [clock](.github/workflows/clock.yml) checks for finished games every 15 minutes on game nights, and starts the [update](.github/workflows/update.yml) when there are new results. There is also one update each morning. The update fetches finished games, checks them against the official scores, rebuilds the site and publishes it. The database is kept in the workflow's cache and is not in this repo.
 
 ## Working on this repo
 

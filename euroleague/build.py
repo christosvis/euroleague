@@ -47,3 +47,5 @@ def build(con, season):
         body = json.dumps(common | data(con, season), separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
         tmp = SITE / (file + ".tmp"); tmp.write_text(html.replace("<!--NAV-->", nav(file)).replace("/*DATA*/null", body), encoding="utf-8"); os.replace(tmp, SITE / file)
         print(f"Built site/{file}")
+    loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
+    (SITE / "loaded.json").write_text(json.dumps(dict(season=season, built=common["built"], games=loaded)), encoding="utf-8")     # for clock.py

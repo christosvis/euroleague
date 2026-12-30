@@ -27,10 +27,12 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
+| `euroleague/clock.py` | Decides when the site needs an update. Run by `.github/workflows/clock.yml`; see [UPDATES.md](docs/UPDATES.md). |
 | `pages/*.html` | One template per page |
 | `pages/court.js` | Court, hexagons and shot unpacking, shared by pages with a map |
 | `docs/DATA.md` | Endpoints, tables, known data problems |
 | `docs/METHODS.md` | How each number is made and how far to trust it |
+| `docs/UPDATES.md` | How updates start, and what to do when they stop |
 | `docs/PLAN.md` | What to build, in order, with a definition of done |
 
 ## Building something from the plan

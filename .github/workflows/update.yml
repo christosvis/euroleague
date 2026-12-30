@@ -1,6 +1,6 @@
 name: Update the site
 on:
-  schedule:                      # UTC. Late games end around 22:45; the morning run catches slow stats.
+  schedule:                      # UTC, but often hours late. clock.yml does the timely updates; this is the backup.
     - cron: "17 23 * * *"
     - cron: "23 6 * * *"
   push:
@@ -57,6 +57,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
+      - name: Restart the clock if it stopped
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          alive=$(gh run list --workflow clock.yml --limit 20 --json status --jq 'any(.[]; .status != "completed")')
+          if [ "$alive" = true ]; then echo "It is running"; else gh workflow run clock.yml --ref main; fi
   deploy:
     needs: build
     if: needs.build.outputs.built == 'true'
