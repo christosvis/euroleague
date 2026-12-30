@@ -41,7 +41,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 1. Take the first item in the plan marked **Ready**, unless you were given another one. Check that no open pull request already covers it.
 2. Work on a branch named after the item, such as `scouting-sheet`.
 3. Put new analysis in its own module, such as `euroleague/scouting.py`. Reuse `analyse.py` functions; do not copy them.
-4. Add the template to `pages/` and one line to `PAGES` in `euroleague/build.py`. The menu updates itself. An article goes in `ARTICLES` instead, newest first: its function must also return an `answer`, which appears in the list of articles and, for the newest, on the matchday page. A page that uses past seasons can be built on GitHub before merging: see `.github/workflows/past.yml`.
+4. Add the template to `pages/` and one line to `PAGES` in `euroleague/build.py`. The menu updates itself. An article goes in `ARTICLES` instead, newest first: its function must also return an `answer`, which appears in the list of articles and, for the newest, on the matchday page. Most articles can use `pages/article.html`, which needs no new template: return `answer` and `sections` as in `euroleague/articles.py`. Return `ready=False` when the data is not loaded, and the article is left off the list. A page that uses past seasons can be built on GitHub before merging: see `.github/workflows/past.yml`.
 5. Test the model on games it has not seen, and write the result in `docs/METHODS.md`, good or bad.
 6. Run the tests, build the site, and look at the page at 390 px and 1100 px wide, in light and dark mode.
 7. Update the item's status in the plan in the same pull request. If you learned something about the data, add it to `docs/DATA.md`.

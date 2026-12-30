@@ -17,7 +17,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
 | 10 | Shot map posters | Print | Owner |
-| Q1 to Q9 | Questions worth asking | Articles | Q2 done, see below |
+| Q1 to Q9 | Questions worth asking | Articles | Q1, Q2, Q3 and Q6 done, see below |
 
 ## 0. Matchday page
 
@@ -123,12 +123,12 @@ Published ones are listed at https://christosvis.github.io/euroleague/articles.h
 
 | # | Question | Approach | Needs | Main trap |
 |---|---|---|---|---|
-| Q1 | Is the mid-range dying? | Share and value of twos beyond 3 m by season and team | Item 1 | Free throws are not in shot data, which undersells the rim |
+| Q1 | Is the mid-range dying? | [Published](https://christosvis.github.io/euroleague/mid-range.html), and it updates itself. Not lately: 14% of shots in each of four seasons. | Done | Free throws are not in shot data, which undersells the rim |
 | Q2 | Is home court really worth less this season? | [Published](https://christosvis.github.io/euroleague/home-court.html), and it updates itself. After 195 games: too early to say, luck could explain it. | Done; check the forecast in April | Home teams won only 23 of 57 games decided by five points or fewer, which may be luck |
-| Q3 | What do timeouts buy? | Points per possession right after a timeout against normal play | Item 1 | Timeouts are called after bad spells, so some recovery would happen anyway |
+| Q3 | What do timeouts buy? | [Published](https://christosvis.github.io/euroleague/timeouts.html), and it updates itself. No sign that they stop a run or improve the next attack. | Done | Timeouts are called after bad spells, so some recovery would happen anyway |
 | Q4 | Who feeds whom? | Pair each `AS` event with the basket beside it; draw the passing network | Ready | Check that pairs match official assist totals |
 | Q5 | Do tired teams fade? | Rest days and distance between arenas against forecast error | Item 1, arena locations | Domestic league games are not in the data |
-| Q6 | Who is good in the clutch? | Last five minutes, margin within five; pull small samples toward average | Item 1 | Tiny samples. Test whether one season predicts the next. |
+| Q6 | Who is good in the clutch? | [Published](https://christosvis.github.io/euroleague/clutch.html), and it updates itself. No sign that anyone is. One season does not predict the next. | Done | Tiny samples. Test whether one season predicts the next. |
 | Q7 | Does EuroCup form carry over? | Players who moved up: before and after | Item 1, EuroCup | Only the better players get to move |
 | Q8 | When should a player in foul trouble sit? | Results when coaches bench early against when they do not | Item 1 | Coaches choose for a reason, so compare similar situations |
 | Q9 | Which players lift everyone else? | Adjusted plus-minus: ridge regression on stints | Item 1, stints from item 4 | Half a season is mostly noise. Publish ranges, not just ranks. |

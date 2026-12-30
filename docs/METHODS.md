@@ -100,6 +100,23 @@ Steals are the least steady trait (correlation 0.53 between seasons) and count l
 - Five-man lineups are not ranked. After 19 rounds only one five had played 60 minutes together.
 - Season odds assume the 2025-26 format: six teams go to the playoffs and places seven to ten enter the play-in.
 
+## Clutch shooting, timeouts and the mid-range
+
+Behind three articles in `euroleague/articles.py`: [clutch](https://christosvis.github.io/euroleague/clutch.html), [timeouts](https://christosvis.github.io/euroleague/timeouts.html) and [mid-range](https://christosvis.github.io/euroleague/mid-range.html). They use this season and the three before it. Ranges are 95% and treat each game as one draw, because shots in the same game are related. The words on the pages are chosen from the numbers. Repeat the check with the "Check on past seasons" workflow.
+
+Results on 30 December 2026, from 1,258 games:
+
+- **Clutch.** Late means the last five minutes and overtime with the score within five. A player's edge is points per shot late, minus the rest of the time, minus the league's own difference. A free throw counts as 0.44 of a shot.
+    - Edge one season against the next: correlation 0.06 (−0.16 to 0.28), 78 pairs with at least 15 late shots in both.
+    - Edges spread 0.97 times as wide as luck alone would give, over 228 player seasons.
+    - Usual shooting predicts next season's late shooting at 0.28 (0.06 to 0.47), late shooting at 0.13 (−0.10 to 0.34).
+    - Raising the minimum to 25 or 40 late shots did not reveal an edge, but left only 20 and 6 pairs.
+- **Timeouts.** Only attacks that start after the opponents score are compared, so both groups begin the same way. A timeout called more than two seconds later is left out, because the attack may already be in trouble. So are attacks where the opponents called time.
+    - After six or more unanswered points, the next eight possessions: +0.10 with a timeout (2,068 times), +0.12 without (8,871). Gap −0.02 (−0.18 to 0.15).
+    - First attack, before the last two minutes: 1.11 points against 1.13. Gap −0.02 (−0.06 to 0.01), and the same when each team is compared with itself.
+    - This is not an experiment. Coaches choose when to stop the game.
+- **Mid-range.** Twos from more than 3 m. 14.6%, 14.8%, 13.9% and 14.4% of shots. This season against the past three: 0.0 points (−0.6 to 0.7). A share within one point of the past is called "not lately" even if the gap is beyond luck.
+
 ## Home court
 
 Behind the [home court article](https://christosvis.github.io/euroleague/home-court.html), in `euroleague/homecourt.py`. It covers every game before the playoffs since 2006-07. "Usual" pools all past seasons except 2020-21, when most games had no fans: 63.2% home wins.
