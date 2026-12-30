@@ -143,17 +143,19 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(r["p"], .63); self.assertEqual((r["n"], r["k"], r["left"], len(r["rows"])), (100, 50, 100, 18))      # playoffs, unplayed games and 2020-21 are kept out
         self.assertAlmostEqual(r["luck"], sum(__import__("math").comb(100, i) * .63 ** i * .37 ** (100 - i) for i in range(51)), 6); self.assertGreater(r["any"], r["luck"])
         self.assertEqual(sum(a[0][0] for a in r["split"]), 100); self.assertEqual(sum(a[0][1] for a in r["split"]), 50); json.dumps(r["split"] + r["rows"], default=float)
-        self.assertEqual(homecourt.report(con, 2027), dict(season=2027, rows=[]))
+        self.assertEqual(homecourt.report(con, 2027)["rows"], [])
+        d = dict(p=.63, n=200, k=110, left=100, any=.14); self.assertEqual(homecourt.answer(d), "Maybe, but it is too early to say. Home teams have won 55% of games this season, against 63% usually. That is unusual, but bad luck could still explain it.")
+        for change, start in ((dict(any=.5), "There is no good sign"), (dict(any=.01), "Yes, by more than luck"), (dict(k=130, any=.01), "There is no good sign"), (dict(left=0), "Maybe, but luck could explain it. Home teams won 55%")): self.assertTrue(homecourt.answer(d | change).startswith(start), change)
     def test_old_results_are_optional(self):
         def get(url, real=Fake()):
             if "/E2006/" in url: raise RuntimeError("down")
             return real(url)
         con = store.connect(":memory:"); new, _, _, warn = store.update(con, 2030, get); self.assertEqual(len(new), 1); self.assertTrue(any("2006" in w for w in warn))
     def test_every_page_has_its_marks(self):
-        for file, _, template, _ in build.PAGES:
+        for file, template in [(p[0], p[2]) for p in build.PAGES + build.ARTICLES + [build.LIST]]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
             for mark in ("/*DATA*/null", "<!--NAV-->"): self.assertEqual(html.count(mark), 1, f"{template} {mark}")
-            self.assertIn("aria-current=page", build.nav(file)); self.assertNotIn("github", (html + build.nav(file)).lower())
+            self.assertEqual(build.nav(file).count("aria-current"), 1); self.assertNotIn("github", (html + build.nav(file)).lower())
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))

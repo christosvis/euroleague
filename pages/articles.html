@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Euroleague articles</title>
+<meta name="description" content="Questions about Euroleague basketball, answered with data. Each article gives a short answer, says how sure it is, and is updated after every round.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#161616,#f1f1f1);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dcdcdc,#383838);--org:light-dark(#ff7a2f,#b8480f);--onorg:light-dark(#1a0d04,#fff);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--soft:light-dark(#f4f4f4,#1e1e1e);--band:light-dark(#e6e6e6,#303030);}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+nav{display:flex;flex-wrap:wrap;gap:0 24px;padding:0 max(16px,calc((100vw - 1200px)/2));font-size:15px;line-height:1.5}nav a{color:inherit;min-height:44px;display:flex;align-items:center;text-decoration:none}nav a:hover{text-decoration:underline}nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--org)}
+h1,h2{font-stretch:112%;line-height:1.1;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(28px,4vw,46px)}h2{font-size:clamp(20px,2.2vw,26px)}p{margin:0;max-width:68ch}:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.hero{background:var(--org);color:var(--onorg);padding:28px max(16px,calc((100vw - 1200px)/2)) 32px}.hero p{font-size:clamp(18px,1.8vw,21px);line-height:1.45;margin-top:12px}
+ul{list-style:none;margin:0;padding:12px max(16px,calc((100vw - 1200px)/2)) 56px}li{padding:24px 0;border-bottom:1px solid var(--line)}li a{color:inherit;text-decoration-thickness:2px;text-underline-offset:4px;display:inline-block;padding:6px 0}li p{margin-top:6px}.when{font-size:14px;color:var(--mut)}
+footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--soft);font-size:14px;color:var(--mut)}
+</style></head><body>
+<!--NAV-->
+<header class="hero"><h1>Articles</h1><p>Questions about the Euroleague, answered with data. The answers are updated after every round, so they can change.</p></header>
+<main><ul id="list"></ul></main>
+<footer><p id="built"></p></footer>
+<script>
+{
+const D=/*DATA*/null,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+document.getElementById('list').innerHTML=D.articles.map(a=>`<li><h2><a href="${esc(a.file)}">${esc(a.title)}</a></h2><p>${esc(a.answer)}</p><p class="when">First published ${new Date(a.day).toLocaleDateString('en-GB',{dateStyle:'long'})}</p></li>`).join('');
+document.getElementById('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})}. Data: Euroleague’s public API. Unofficial page.`;
+}
+</script></body></html>

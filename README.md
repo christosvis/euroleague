@@ -15,6 +15,8 @@ The [shot maps page](https://christosvis.github.io/euroleague/shots.html) shows 
 
 The [scouting sheets](https://christosvis.github.io/euroleague/scout.html) put each team on one printable page, or compare two teams for one game.
 
+The [articles](https://christosvis.github.io/euroleague/articles.html) each answer one question and say how sure the answer is.
+
 The [lineup explorer](https://christosvis.github.io/euroleague/lineups.html) shows how a team does with any players on or off court.
 
 The [similar players page](https://christosvis.github.io/euroleague/similar.html) finds who plays most like any player, this season or in the three before it.
