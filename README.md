@@ -6,7 +6,7 @@ Euroleague basketball pages that rebuild themselves after every round.
 
 The matchday page shows, for any round this season:
 
-- the round's best game as a win probability chart, and every other result
+- the round's best game as a win probability chart, a short written recap, and every other result
 - each team's chance of a top-six and top-ten finish, and how it moved
 - the best shooters and plus-minus of the round and the season
 - forecasts for the next games, with the model's record so far

@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, lineups, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, build, lineups, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -110,6 +110,16 @@ class T(unittest.TestCase):
     def test_few_chances_are_pulled_to_the_average(self):
         n = np.array([400] * 20 + [4]); d = pd.DataFrame({b: n for _, _, b in similar.TRAITS} | {a: (n * np.r_[np.linspace(.1, .5, 20), 1.0]) for _, a, _ in similar.TRAITS if a not in {b for _, _, b in similar.TRAITS}})
         z, rates = similar.style(d); self.assertEqual(rates.rim.idxmax(), 20); self.assertLess(z[20, 0], z[19, 0])
+    def test_recap(self):
+        g = lambda h, a, x, y, p, **k: dict(h=h, a=a, hs=x, as_=y, p=p, pts=[1], end=2400, low=.3, swing=1, down=0) | k; team = lambda n, w, l, t6, **k: dict(n=n, w=float(w), l=float(l), t6=t6) | k
+        r = dict(n=4, phase="RS", total=4, next=[], hot=[dict(n="Ann", t="A", pts=20, shots=8, v=9.5)], pm=[dict(n="Ann", t="A", plus_minus=21), dict(n="Bo", t="A", plus_minus=21)],
+            games=[g("A", "B", 90, 60, .7), g("C", "D", 80, 82, .72, down=15, end=2700), g("E", "F", 71, 70, .5, swing=9), dict(h="G", a="H", tip="")], odds=[team("A", 4, 0, .8, d6=.12), team("D", 1, 3, .1, d6=-.02)])
+        text = recap.write(r, dict(odds=[team("A", 3, 0, .68), team("D", 0, 3, .12)]), [(str(i), "A", "B", 2, 1) for i in range(4)], True); all_ = " ".join(text)
+        for want in ("Three of four games have been played so far. Home teams have won two.", "The biggest surprise was D beating C 82-80 after overtime, after trailing by 15: the forecast had given C a 72% chance.", "30 points, in A’s 90-60 win over B", "A have the best record, 4-0.",
+            "A gained most, from 68% to 80%.", "20 points from eight shots", "with the same player on court, the joint-best plus-minus"): self.assertIn(want, all_)
+        self.assertNotIn("A have won", all_)      # an unbeaten record already says it
+        self.assertEqual(recap.write(dict(r, games=[dict(h="A", a="B", tip="")]), None, [], True), []); self.assertEqual(recap.runs([("3", "A", "B", 1, 2), ("1", "A", "B", 2, 1), ("2", "A", "B", 2, 1), ("4", "B", "A", 9, 1)]), {"A": -2, "B": 2})
+        self.assertNotIn("record", " ".join(recap.write(dict(r, phase="PO"), None, [], True)))
     def test_every_page_has_its_marks(self):
         for file, _, template, _ in build.PAGES:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")

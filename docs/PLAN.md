@@ -13,7 +13,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 4 | Lineup explorer | Page | Done |
 | 5 | Live game page | Page | Ready |
 | 6 | Similar player finder | Page | Done |
-| 7 | Automatic round recap | Text | Ready |
+| 7 | Automatic round recap | Text | Done |
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
 | 10 | Shot map posters | Print | Owner |
@@ -90,9 +90,12 @@ Left to do:
 
 ## 7. Automatic round recap
 
-- **Shows:** a few paragraphs per round and an RSS feed.
-- **How:** start with sentences built from the numbers, as the matchday headline does. No language model, so nothing can be made up and there is no cost.
-- **Done when:** recaps for every past round read well and each figure matches the matchday page.
+On the matchday page, under the headline, for every round. Built from sentences and the page's own numbers, with no language model, so nothing can be made up. See [METHODS.md](METHODS.md#round-recap).
+
+Left to do:
+
+- [ ] An RSS feed of finished rounds.
+- [ ] Playoff rounds: the recap leaves out records and the top-six race there, and has not been tried on one.
 
 ## 8. Beat the model
 
