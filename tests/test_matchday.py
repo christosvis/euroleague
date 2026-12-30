@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, clock, lineups, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, build, clock, homecourt, lineups, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -136,6 +136,19 @@ class T(unittest.TestCase):
     def test_clock_timers_match_the_workflow(self):
         text = (build.ROOT / ".github/workflows/clock.yml").read_text(encoding="utf-8")
         self.assertIn(f"options: {json.dumps([str(w) for w in sorted(clock.TIMERS)])}", text)
+    def test_home_court(self):
+        con = store.connect(":memory:"); add = lambda y, n, wins, phase="RS", played=1: con.executemany("insert into games(season,game,phase,played,tip,home_pts,away_pts) values(?,?,?,?,?,?,?)", [(y, i + 1000 * (phase == "PO") + 2000 * (1 - played), phase, played, f"{y}-{i:04}", 80 + (4 if i % 2 else 9) * (1 if (i * 7) % n < wins else -1), 80) for i in range(n)])
+        for y in range(2009, 2026): add(y, 200, 80 if y == 2020 else 126)
+        add(2026, 100, 50); add(2026, 10, 0, "PO"); add(2026, 100, 0, played=0); r = homecourt.report(con, 2026)
+        self.assertAlmostEqual(r["p"], .63); self.assertEqual((r["n"], r["k"], r["left"], len(r["rows"])), (100, 50, 100, 18))      # playoffs, unplayed games and 2020-21 are kept out
+        self.assertAlmostEqual(r["luck"], sum(__import__("math").comb(100, i) * .63 ** i * .37 ** (100 - i) for i in range(51)), 6); self.assertGreater(r["any"], r["luck"])
+        self.assertEqual(sum(a[0][0] for a in r["split"]), 100); self.assertEqual(sum(a[0][1] for a in r["split"]), 50); json.dumps(r["split"] + r["rows"], default=float)
+        self.assertEqual(homecourt.report(con, 2027), dict(season=2027, rows=[]))
+    def test_old_results_are_optional(self):
+        def get(url, real=Fake()):
+            if "/E2006/" in url: raise RuntimeError("down")
+            return real(url)
+        con = store.connect(":memory:"); new, _, _, warn = store.update(con, 2030, get); self.assertEqual(len(new), 1); self.assertTrue(any("2006" in w for w in warn))
     def test_every_page_has_its_marks(self):
         for file, _, template, _ in build.PAGES:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")

@@ -17,7 +17,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 8 | Beat the model | Game | Owner |
 | 9 | Ask-the-data assistant | Tool | Owner |
 | 10 | Shot map posters | Print | Owner |
-| Q1 to Q9 | Questions worth asking | Articles | See below |
+| Q1 to Q9 | Questions worth asking | Articles | Q2 done, see below |
 
 ## 0. Matchday page
 
@@ -124,7 +124,7 @@ Each becomes a short article page: the answer, one main chart, how sure we are, 
 | # | Question | Approach | Needs | Main trap |
 |---|---|---|---|---|
 | Q1 | Is the mid-range dying? | Share and value of twos beyond 3 m by season and team | Item 1 | Free throws are not in shot data, which undersells the rim |
-| Q2 | Is home court really worth less this season? | Follow the 54% home win rate (63% over the previous 20 seasons) to the end of the season | Ready | Home teams won only 21 of 55 games decided by five points or fewer, which may be luck |
+| Q2 | Is home court really worth less this season? | [Published](https://christosvis.github.io/euroleague/home-court.html), and it updates itself. After 195 games: too early to say, luck could explain it. | Done; check the forecast in April | Home teams won only 23 of 57 games decided by five points or fewer, which may be luck |
 | Q3 | What do timeouts buy? | Points per possession right after a timeout against normal play | Item 1 | Timeouts are called after bad spells, so some recovery would happen anyway |
 | Q4 | Who feeds whom? | Pair each `AS` event with the basket beside it; draw the passing network | Ready | Check that pairs match official assist totals |
 | Q5 | Do tired teams fade? | Rest days and distance between arenas against forecast error | Item 1, arena locations | Domestic league games are not in the data |

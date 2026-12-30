@@ -6,6 +6,7 @@ API = "https://api-live.euroleague.net/v2/competitions/E/seasons"
 PARTS = ("PlaybyPlay", "Points", "Boxscore")
 QUARTERS = ("FirstQuarter", "SecondQuarter", "ThirdQuarter", "ForthQuarter", "ExtraTime")
 GAP = 1.1            # seconds between requests: faster than this gets blocked
+FIRST = 2006         # results only, back to 2006-07, for the home court page
 SETTLE = 48          # hours after tip-off when stats are fetched once more, to pick up corrections
 
 SCHEMA = """
@@ -138,10 +139,14 @@ def load_game(con, g, parts, fetched=None):
 def update(con, season, get=fetch):
     """Fetch the schedule, then every finished game we lack. Returns (new, corrected, waiting, warnings)."""
     save_games(con, season, get(f"{API}/E{season}/games?limit=1000"))
-    for y in range(season - 3, season):       # earlier results only, for the usual home advantage
-        if not con.execute("select 1 from games where season=?", (y,)).fetchone(): save_games(con, y, get(f"{API}/E{y}/games?limit=1000"))
-    have = {r["game"]: when(r["f"]) for r in con.execute("select game,min(fetched) f from raw where season=? group by game", (season,))}
     new, fixed, waiting, warn = [], [], [], []
+    for y in range(min(FIRST, season - 3), season):       # earlier results only, for the usual home advantage
+        if con.execute("select 1 from games where season=?", (y,)).fetchone(): continue
+        try: save_games(con, y, get(f"{API}/E{y}/games?limit=1000"))
+        except (RuntimeError, urllib.error.HTTPError) as e:
+            if y >= season - 3: raise           # the forecasts need these
+            warn.append(f"no results for season {y}, trying again next time: {e}")
+    have = {r["game"]: when(r["f"]) for r in con.execute("select game,min(fetched) f from raw where season=? group by game", (season,))}
     for g in con.execute("select * from games where season=? and played=1 order by tip,game", (season,)).fetchall():
         settled = when(g["tip"]) + dt.timedelta(hours=SETTLE); c = g["game"]
         if c in have and not (have[c] < settled <= now()): continue
