@@ -65,15 +65,19 @@ def plays(con, season):
 # ---------- win probability inside a game ----------
 def feat(m, left): return np.c_[m / np.sqrt(left / 60 + .15), m / 40, np.sqrt(left / 2400)]
 
+def margins(con, season):
+    """{game: (times, home margins)} in clock order."""
+    return {g: tuple(np.array([(t, h - a) for _, t, _, _, _, h, a in sorted(rows, key=lambda r: (r[1], r[0]))]).T) for g, rows in plays(con, season).items()}
+
 def curves(con, season, games):
-    ev = {g: [(t, h - a) for _, t, _, _, _, h, a in sorted(rows, key=lambda r: (r[1], r[0]))] for g, rows in plays(con, season).items()}
+    ev = margins(con, season)
     X, y, grid = [], [], np.arange(0, 2400, 30)
     for g in games:
-        e = np.array(ev[g["game"]]); m = e[np.searchsorted(e[:, 0], grid, side="right") - 1, 1]
+        t, m = ev[g["game"]]; m = m[np.searchsorted(t, grid, side="right") - 1]
         X.append(feat(m.astype(float), 2400.0 - grid)); y += [g["home_pts"] > g["away_pts"]] * len(grid)
     model = LogisticRegression(C=10, fit_intercept=False, max_iter=500).fit(np.vstack(X), y); out = {}
     for g in games:
-        e = np.array(ev[g["game"]]); t, m = e[:, 0], e[:, 1]; end = int(t.max()); won = g["home_pts"] > g["away_pts"]
+        t, m = ev[g["game"]]; end = int(t.max()); won = g["home_pts"] > g["away_pts"]
         move = np.diff(m) != 0; keep = np.r_[True, move] | np.r_[move, True]; t, m = t[keep], m[keep]      # last moment before each score too, so the clock counts
         p = model.predict_proba(feat(m.astype(float), np.where(t < 2400, 2400.0 - t, end - t)))[:, 1]
         live = t < end; wp = np.where(live, p if won else 1 - p, 1); i = int(wp.argmin()); behind = np.where(live, -m if won else m, 0)
