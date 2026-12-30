@@ -68,6 +68,7 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 - A page that names teams has `/*LOGO*/` as the first line of its script. The build puts the `logo` function there and writes the pictures to `site/logos/`. A club without a logo shows its name alone.
 - Escape names from the API before putting them in HTML (`esc` in `pages/matchday.html`).
 - Use the CSS variables at the top of `pages/matchday.html`: orange for the header, blue for data, orange for the contrast. Text is never coloured by series.
+- Visitors choose light, dark or automatic colours in the menu (`THEME` in `euroleague/build.py`). Colour everything with the CSS variables, so a page follows the choice at once.
 - Show times in the visitor's time zone. Round dates in the data are UTC.
 - Write for a fan, not an analyst. Explain a measure in one plain sentence next to the chart.
 - Views worth linking to go in the address, such as `#round-12`.
