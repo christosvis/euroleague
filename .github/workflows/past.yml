@@ -1,16 +1,20 @@
-name: Test the win chances
+name: Check on past seasons
 # The past seasons exist only in the workflow cache, so this has to run here. It reads the database and prints scores. It saves nothing.
 on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [euroleague/wintest.py]
+    paths: [euroleague/wintest.py, euroleague/similar.py, pages/similar.html]
 permissions:
   contents: read
 jobs:
-  score:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [wintest, similar]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -20,4 +24,4 @@ jobs:
           key: euroleague-db-read-only
           restore-keys: euroleague-db-
           fail-on-cache-miss: true
-      - run: uv run --locked python -m euroleague.wintest 2026
+      - run: uv run --locked python -m euroleague.${{ matrix.what }} 2026
