@@ -1,14 +1,13 @@
 """Which players play alike, in this season and earlier ones. Style only: where the shots come from and what a player does, not how well.
 
 uv run python -m euroleague.similar 2026      checks the measure: does a player's own last season come out near the top? Prints only."""
-import collections, functools, sys
+import collections, sys
 import numpy as np, pandas as pd
 from . import analyse, shotmaps, store
 
 LEAST = 200           # minutes in a season before a player is compared
 Z = [f"z{i}" for i in range(len(shotmaps.ZONES))]
 OWN = {"2FGM": ["fga", "fgm"], "2FGA": ["fga"], "3FGM": ["fga", "fgm"], "3FGA": ["fga"], "FTM": ["fta"], "FTA": ["fta"], "O": ["orb"], "D": ["drb"], "TO": ["to"], "AS": ["ast"], "ST": ["stl"], "FV": ["blk"]}
-FOULS = ("CM", "OF", "CMU", "CMT", "CMD")
 
 # key, counted, out of. "on_" counts are the whole team's, "op_" the opponents', while the player is on court.
 TRAITS = [("rim", "z0", "fga"), ("short", "z1", "fga"), ("mid", "z2", "fga"), ("corner", "z3", "fga"), ("three", "z4", "fga"),
@@ -46,7 +45,7 @@ def totals(con, season, keep=lambda game: True):
     d = d.join(zones).fillna(0)
     poss = lambda k: d[k + "fga"] - d[k + "orb"] + d[k + "to"] + .44 * d[k + "fta"]
     d["used"] = d.fga + .44 * d.fta + d.to; d["on_poss"] = d["op_poss"] = (poss("on_") + poss("op_")) / 2; d["mates_fgm"] = d.on_fgm - d.fgm
-    d["orb_chances"] = d.on_orb + d.op_drb; d["drb_chances"] = d.on_drb + d.op_orb; d["op_two"] = d.op_two
+    d["orb_chances"] = d.on_orb + d.op_drb; d["drb_chances"] = d.on_drb + d.op_orb
     d["min"] = d.sec / 60; d["games"] = pd.Series({p: len(g) for p, g in games.items()}); d["team"] = pd.Series(club); d["season"] = season
     return d.rename_axis("player").reset_index()
 
@@ -85,15 +84,25 @@ def learned(S, years, full):
 
 def check(con, test):
     S = load(con, test); ys = sorted(S); years = list(zip(ys, ys[1:])); n = len(TRAITS)
-    for s in ys: print(f"  {s}: {len(S[s][0])} players with {LEAST}+ minutes; usage, assists, threes, fed on average {[round(float(S[s][0][a].sum() / S[s][0][b].sum()), 3) for k, a, b in TRAITS if k in ('use', 'ast', 'three', 'fed')]}")
+    for s in ys: print(f"  {s}: {len(S[s][0])} players with {LEAST}+ minutes; averages { {k: round(float(S[s][0][a].sum() / S[s][0][b].sum()), 3) for k, a, b in TRAITS} }")
     if len(ys) < 3: return print("Needs at least three seasons.")
     only = lambda keys: np.diag([float(k in keys) for k, _, _ in TRAITS]); shots = ("rim", "short", "mid", "corner", "three")
     print("Season to season, same player:", {k: round(float(np.corrcoef(*np.array([(S[a][1][i, t], S[b][1][j, t]) for a, b in years for i, j, _ in pairs(S, a, b)]).T)[0, 1]), 2) for t, (k, _, _) in enumerate(TRAITS)})
     for a, b in years:
-        rest = [y for y in years if y != (a, b)]; print(f"  {a} seen from {b}" + (" (the test)" if b == test else ""))
+        rest = [y for y in years if y != (a, b) and test not in y]; print(f"  {a} seen from {b}" + (" (the test)" if b == test else ""))
         for name, W in (("all traits alike", np.eye(n)), ("steady traits count more", learned(S, rest, False)), ("and overlap removed", learned(S, rest, True)), ("shots only", only(shots)), ("all but shots", np.eye(n) - only(shots)), ("steals and turnovers out", np.eye(n) - only(("stl", "to")))):
             r, same, own = own_rank(S, a, b, W); m = len(S[a][0])
             print(f"    {name:26s} players {len(r)} of {m}: median rank {np.median(r):.0f}, first {np.mean(r == 1):.0%}, top ten {np.mean(r <= 10):.0%} (chance {10 / m:.0%}); same club {np.mean(r[same] <= 10):.0%}, moved {np.mean(r[~same] <= 10):.0%} of {(~same).sum()}")
+
+def report(con, season):
+    S = load(con, season); ys = [y for y in sorted(S) if len(S[y][0])]; years = [(a, b) for a, b in zip(ys, ys[1:]) if b == a + 1]; who = store.names(con); rows = []
+    if len(ys) < 4: print(f"  CHECK: similar players has only {ys}; past seasons are missing from the database")
+    W = learned(S, years, False) if years else np.eye(len(TRAITS)); weight = np.sqrt(np.diag(W @ W.T)); weight /= weight.mean(); own = np.concatenate([own_rank(S, a, b, np.diag(weight))[2] for a, b in years]) if years else None
+    for y in ys:
+        d, z, rates = S[y]; name = {}
+        for g in con.execute("select home,away,home_name,away_name from games where season=?", (y,)): name[g["home"]] = g["home_name"]; name[g["away"]] = g["away_name"]
+        for i, p in enumerate(d.itertuples()): rows.append([p.player, who[p.player], y, name[p.team], round(p.min), int(p.games), [round(100 * float(v)) for v in z[i]], [round(1000 * float(v)) for v in rates.iloc[i]]])
+    return dict(season=season, least=LEAST, seasons=ys, traits=[k for k, _, _ in TRAITS], weight=[round(float(w), 3) for w in weight], own=None if own is None else [round(float(q), 3) for q in np.quantile(own, [.5, .9])], rows=rows)
 
 if __name__ == "__main__":
     check(store.connect("euroleague.db"), int(sys.argv[1]) if len(sys.argv) > 1 else 2026)
