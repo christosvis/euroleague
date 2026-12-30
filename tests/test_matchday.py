@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, moving, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, live, moving, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -221,6 +221,12 @@ class T(unittest.TestCase):
     def test_switch_goes_to_the_same_page(self):
         nav = lambda *a: build.nav(*a, ("E", "U")); self.assertIn('href="eurocup/shots.html">EuroCup', nav("shots.html", "E")); self.assertIn('href="../shots.html">Euroleague', nav("shots.html", "U")); self.assertIn('href="eurocup/">EuroCup', nav("impact.html", "E"))
         self.assertIn('href="../">Euroleague', nav("index.html", "U")); self.assertIn('href="../articles.html"', nav("index.html", "U")); self.assertIn('href="./"', nav("shots.html", "U")); self.assertNotIn("EuroCup", build.nav("shots.html"))
+    def test_live_page_data(self):
+        con = store.connect(":memory:"); t = store.now(); at = lambda d: (t + dt.timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for g, d, played in ((1, -9, 1), (2, -.1, 0), (3, 5, 0), (4, 60, 0)): con.execute("insert into games(season,game,round,played,tip,home,away,home_name,away_name) values(2026,?,1,?,?,'A','B','Aa','Bb')", (g, played, at(d)))
+        r = live.report(con, 2026); self.assertEqual([g["id"] for g in r["games"]], [2, 3]); self.assertEqual((r["later"], r["coef"], r["code"]), (at(5), None, "E2026"))
+        html = (build.ROOT / "pages" / "live.html").read_text(); self.assertIn("a*m/Math.sqrt(left/60+.15)+b*m/40+c*Math.sqrt(left/2400)", html)      # the page repeats analyse.feat by hand
+        self.assertTrue(np.allclose(analyse.feat(np.array([7.]), np.array([600.])), [[7 / np.sqrt(10.15), 7 / 40, .5]]))
     def test_moving_up(self):
         rng = np.random.default_rng(0); rows = {"E": [], "U": []}
         for i in range(900):                                          # skill lasts, a season adds luck, and the Euroleague costs everyone 3 PIR per 40 minutes

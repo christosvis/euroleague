@@ -21,6 +21,8 @@ The [lineup explorer](https://christosvis.github.io/euroleague/lineups.html) sho
 
 The [similar players page](https://christosvis.github.io/euroleague/similar.html) finds who plays most like any player, this season or in the three before it.
 
+The [live page](https://christosvis.github.io/euroleague/live.html) follows games as they are played: score, chance of winning, every shot and who is on court.
+
 The [fantasy page](https://christosvis.github.io/euroleague/fantasy.html) picks ten players for the next round, and keeps an open record of how earlier picks did.
 
 The [EuroCup](https://christosvis.github.io/euroleague/eurocup/) has the same pages, apart from the articles. A switch in the menu moves between the two.

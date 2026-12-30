@@ -10,7 +10,7 @@ GitHub's own schedule was four hours late on this repo in December 2026. Of 17 d
 
 It looks for a result from 1h45 to 5h after tip-off. After that, the game is left to the morning update.
 
-In a simulation of the 2026-27 schedule, a result was on the site 17 minutes after the final whistle in the typical case and 33 at worst. That assumes final stats arrive within 15 minutes, which has not been measured. It took about 15 looks and 3 updates a day.
+In a simulation of the 2026-27 schedule, a result was on the site 17 minutes after the final whistle in the typical case and 33 at worst. That assumes final stats arrive within 15 minutes. On the first real evening, 30 December 2026, five Euroleague results were on the site 9, 12, 15, 16 and 33 minutes after the feed called the game over. The slow one was marked as played 18 minutes late by the source. It took about 15 looks and 3 updates a day.
 
 ## Two competitions
 

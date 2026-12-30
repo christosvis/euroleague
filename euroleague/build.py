@@ -9,6 +9,10 @@ def matchday(con, season):
     from . import analyse
     return analyse.report(con, season)
 
+def live(con, season):
+    from . import live
+    return live.report(con, season)
+
 def shots(con, season):
     from . import shotmaps
     return shotmaps.report(con, season)
@@ -67,6 +71,7 @@ def homecourt(con, season):
 
 # file in site/, name in the menu, template in pages/, function(con, season) -> dict
 PAGES = [("index.html", "Matchday", "matchday.html", matchday),
+         ("live.html", "Live", "live.html", live),
          ("shots.html", "Shot maps", "shots.html", shots),
          ("scout.html", "Scouting", "scout.html", scout),
          ("lineups.html", "Lineups", "lineups.html", lineups),
@@ -115,7 +120,8 @@ def logos(con, season):
     return out
 
 def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
-    html = (ROOT / "pages" / template).read_text(encoding="utf-8").replace("/*COURT*/", (ROOT / "pages" / "court.js").read_text(encoding="utf-8"))
+    html = (ROOT / "pages" / template).read_text(encoding="utf-8"); court = (ROOT / "pages" / "court.js").read_text(encoding="utf-8")
+    html = html.replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
     html = html.replace("<!--TITLE-->", title).replace("{{CUP}}", store.CUPS[cup][1]).replace("</style>", CUPS_CSS + THEME_CSS + "\n</style>", 1)
     for mark in ("/*DATA*/null", "<!--NAV-->"):
