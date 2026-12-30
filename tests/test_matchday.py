@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, moving, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -221,6 +221,16 @@ class T(unittest.TestCase):
     def test_switch_goes_to_the_same_page(self):
         nav = lambda *a: build.nav(*a, ("E", "U")); self.assertIn('href="eurocup/shots.html">EuroCup', nav("shots.html", "E")); self.assertIn('href="../shots.html">Euroleague', nav("shots.html", "U")); self.assertIn('href="eurocup/">EuroCup', nav("impact.html", "E"))
         self.assertIn('href="../">Euroleague', nav("index.html", "U")); self.assertIn('href="../articles.html"', nav("index.html", "U")); self.assertIn('href="./"', nav("shots.html", "U")); self.assertNotIn("EuroCup", build.nav("shots.html"))
+    def test_moving_up(self):
+        rng = np.random.default_rng(0); rows = {"E": [], "U": []}
+        for i in range(900):                                          # skill lasts, a season adds luck, and the Euroleague costs everyone 3 PIR per 40 minutes
+            skill = rng.normal(14, 4); cup = "U" if i < 600 else "E"
+            for y in (1, 2):
+                pir = skill + rng.normal(0, 2) - 3 * (cup == "E"); rows[cup].append(dict(season=y, player=f"P{i}", team="T", min=400, games=20, **{k: 10 for k in moving.STATS} | dict(pir=pir * 10)))
+                if y == 1 and i % 3 == 0: cup = "E" if cup == "U" else "U"
+        M = moving.moves(*[pd.DataFrame(rows[c]) for c in "EU"]); self.assertEqual({k: len(d) for k, d in M.groupby(M.frm + M.to)}, dict(UE=200, UU=400, EE=200, EU=100))
+        d = M[M.frm == "U"]; c = moving.fit(np.c_[np.ones(len(d)), moving.rate(d, "a", "pir"), d.to == "E"], moving.rate(d, "b", "pir"), d.player); self.assertTrue(c[2][1] < -3 < c[2][2], c); self.assertTrue(c[1][1] < .8 < c[1][2], c)
+        self.assertIsNone(moving.study(store.connect(":memory:"), 2030))
     def test_every_page_has_its_marks(self):
         for file, template in [(p[0], p[2]) for p in build.PAGES + build.ARTICLES + [build.LIST]]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
