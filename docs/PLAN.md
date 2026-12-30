@@ -119,7 +119,7 @@ Left to do:
 
 ## Questions worth asking
 
-Each becomes a short article page: the answer, one main chart, how sure we are, and the method. A clear "we cannot tell" is a good result.
+Published ones are listed at https://christosvis.github.io/euroleague/articles.html. Each becomes a short article page: the answer, one main chart, how sure we are, and the method. A clear "we cannot tell" is a good result.
 
 | # | Question | Approach | Needs | Main trap |
 |---|---|---|---|---|

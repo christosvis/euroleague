@@ -23,6 +23,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}th{text
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(28px,5vw,64px)}
 .bars{display:grid;gap:8px;margin-top:14px}.bars div{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) 48px;gap:10px;align-items:center;line-height:1.25}.bars i{display:block;height:14px;background:var(--c1);border-radius:0 4px 4px 0}.bars b{text-align:right}.bars span span{display:block;color:var(--mut);font-size:14px}
 .next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px;margin-top:16px}.next .l{display:flex;justify-content:space-between;gap:10px}.next .m{display:flex;gap:2px;height:12px;margin:4px 0}.next i{display:block;background:var(--c1)}.next i+i{background:var(--c2)}
+.art{padding-block:20px}.art a{color:inherit;font-weight:700;font-size:18px;text-underline-offset:3px;display:inline-flex;min-height:44px;align-items:center}.art p{margin:0}
 #recap p{margin-top:12px;max-width:72ch;text-wrap:pretty}[hidden]{display:none!important}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:4px;max-width:250px;display:none}
 @media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.t{padding-right:16px}.c{padding-left:16px}}
@@ -32,6 +33,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}th{text
 <header class="hero"><div class="t"><div class="pick"><button id="prev" aria-label="Previous round">←</button><select id="round" aria-label="Round"></select><button id="next" aria-label="Next round">→</button></div><h1 id="head"></h1><p id="lede"></p><p class="sm" id="state"></p></div>
 <div class="c"><svg id="wp" role="img" aria-label="Win probability through the selected game"></svg></div></header>
 <main><section class="band" id="rc"><h2 id="rch"></h2><div id="recap"></div></section>
+<aside class="band soft art" id="art" hidden><p class="sm mut">Latest article</p><a></a><p></p></aside>
 <section class="band"><h2>Results</h2><p class="mut">Each small chart is the home team's chance of winning. Choose a game to see it large.</p><div class="res" id="res"></div></section>
 <section class="band soft"><h2>Season odds</h2><p class="mut">Chance of finishing in each group, from playing the rest of the regular season 10,000 times. The arrow shows the change since the round before.</p><table id="odds"></table></section>
 <section class="band"><div class="two"><div><h2>Hot hands this round</h2><p class="mut sm">Points above what an average player gets from the same shots. At least six attempts.</p><div class="bars" id="hot"></div></div><div><h2>Best plus-minus this round</h2><p class="mut sm">How far the team outscored opponents with him on court.</p><div class="bars" id="pm"></div></div>
@@ -74,6 +76,7 @@ $('nx').style.display=r.next.length?'':'none';$('nxt').innerHTML=r.next.map(g=>`
 $('round').innerHTML=[...R].reverse().map(q=>`<option value="${q.n}">Round ${q.n}</option>`).join('');
 const go=n=>{location.hash='round-'+n},route=()=>{const m=/^#round-(\d+)$/.exec(location.hash);r=R.find(q=>m&&q.n==m[1])||R.at(-1);draw()};
 $('round').addEventListener('change',e=>go(e.target.value));$('prev').addEventListener('click',()=>go(R[R.indexOf(r)-1].n));$('next').addEventListener('click',()=>go(R[R.indexOf(r)+1].n));addEventListener('hashchange',route);
+if(D.article){const a=$('art');a.hidden=false;const l=a.querySelector('a');l.href=D.article.file;l.textContent=D.article.title;a.lastChild.textContent=D.article.answer}
 $('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})} from ${D.games} games.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague's public API. Unofficial page.`;
 route();const ro=new ResizeObserver(drawWp);ro.observe($('wp'));
 }

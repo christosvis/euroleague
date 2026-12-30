@@ -29,10 +29,9 @@ footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--sof
 <script>
 {
 const D=/*DATA*/null,$=i=>document.getElementById(i),yr=y=>y+'-'+String(y+1).slice(2),pc=v=>Math.round(v*100)+'%',R=D.rows;
-if(!D.p){$('main').hidden=true;$('answer').textContent='There are no games to look at yet this season.'}else{
+$('answer').textContent=D.answer;if(!D.p)$('main').hidden=true;else{
 const s=D.k/D.n,over=!D.left,have=over?'won':'have won',one=q=>{const n=1/q;return n<1.5?'more often than not':n>=1000?'less than one time in 1,000':'about one time in '+(n<20?Math.round(n):n<200?Math.round(n/10)*10:Math.round(n/100)*100)};
-const ahead=s>=D.p,level=ahead||D.any>.3?0:D.any>.05?1:2,early=over?'luck could explain it':'it is too early to say';
-$('answer').textContent=`${['There is no good sign of it','Maybe, but '+early,'Yes, by more than luck would explain'][level]}. Home teams ${have} ${pc(s)} of games this season, against ${pc(D.p)} usually.`+(ahead?'':[' A gap of that size often turns up by chance.',' That is unusual, but bad luck could still explain it.',' A gap this large should almost never appear by chance.'][level]);
+const ahead=s>=D.p;
 $('sub').textContent=`Grey bars show where 19 in 20 seasons would land if home court were always worth the usual ${pc(D.p)}. Shorter seasons have longer bars.`;
 const low=Math.min(...R.filter(r=>r[0]!==D.season).map(r=>r[2])),past=R.filter(r=>r[0]!==D.season&&r[0]!==D.empty).map(r=>r[2]);
 $('odd').textContent=ahead?`It is not. Home teams ${have} ${D.k} of ${D.n} games, as often as usual or more.`:`Home teams ${have} ${D.k} of ${D.n} games${s<low?', the lowest share of any season here':''}. If nothing had changed, a season would look this bad ${one(D.luck)}. But this page looks at ${R.length} seasons, and the chance that at least one of them would look this bad is ${D.any<.01?'less than 1%':D.any>.99?'more than 99%':'about '+pc(D.any)}.`;
