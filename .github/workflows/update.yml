@@ -11,6 +11,11 @@ on:
       load_season:
         description: "Also load a past season, by start year (2025 means 2025-26). Takes 35 to 60 minutes."
         default: ""
+      load_cup:
+        description: "Which competition that past season is for: E is Euroleague, U is EuroCup"
+        type: choice
+        options: [E, U]
+        default: E
 permissions:
   contents: read
 concurrency:                     # one at a time: the API blocks fast or parallel downloads
@@ -34,11 +39,17 @@ jobs:
           path: euroleague.db
           key: euroleague-db-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: euroleague-db-
+      - uses: actions/cache/restore@v6            # EuroCup has its own cache: adding its file to the one above would lose what is stored there
+        with:
+          path: eurocup.db
+          key: eurocup-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: eurocup-db-
       - name: Load a past season
         if: inputs.load_season != ''
         env:
           SEASON: ${{ inputs.load_season }}
-        run: uv run --locked update.py --season "$SEASON" --no-build
+          CUP: ${{ inputs.load_cup }}
+        run: uv run --locked update.py --season "$SEASON" --cup "$CUP" --no-build
       - id: update
         run: uv run --locked update.py
       - uses: actions/cache/save@v6
@@ -46,6 +57,11 @@ jobs:
         with:
           path: euroleague.db
           key: euroleague-db-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('eurocup.db') != ''
+        with:
+          path: eurocup.db
+          key: eurocup-db-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/configure-pages@v6
         if: steps.update.outputs.built == 'true'
       - uses: actions/upload-pages-artifact@v5

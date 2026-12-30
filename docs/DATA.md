@@ -2,7 +2,7 @@
 
 ## Where it comes from
 
-No login is needed. `E2026` means the Euroleague season starting in 2026; EuroCup uses `U2026`.
+No login is needed. `E2026` means the Euroleague season starting in 2026; EuroCup is competition `U`, so `/competitions/U/seasons/U2026` and `seasoncode=U2026`. The replies look the same.
 
 | Endpoint | Gives |
 |---|---|
@@ -19,7 +19,7 @@ Both hosts send `access-control-allow-origin: *` (checked December 2026), so a w
 
 ## The database
 
-`euroleague.db` is SQLite. Everything is keyed by `season` and `game` (the API's game code).
+`euroleague.db` and `eurocup.db` are SQLite, with the same tables. Everything is keyed by `season` and `game` (the API's game code).
 
 | Table | One row is | Notes |
 |---|---|---|
@@ -28,6 +28,7 @@ Both hosts send `access-control-allow-origin: *` (checked December 2026), so a w
 | `shots` | a two or three-point attempt | `x`, `y` in centimetres with the hoop at 0,0. No free throws. |
 | `box` | a player in a game | `seconds`, `fga`, `plus_minus`, `starter` |
 | `players` | a player | Tidied name |
+| `groups` | a team in a season with groups | Regular season group. Empty for the Euroleague, which has one table |
 | `raw` | an API reply, compressed | Rebuild the other tables from here instead of downloading again |
 
 Common event types: `2FGM` `2FGA` `3FGM` `3FGA` `FTM` `FTA` (made, missed), `AS` assist, `D` `O` rebounds, `TO` turnover, `ST` steal, `CM` foul, `RV` foul drawn, `IN` `OUT` substitutions, `TOUT` timeout, `BP` `EP` period start and end.

@@ -13,7 +13,7 @@ RECENT = 3                 # a player unused in this many team games is not a ca
 PULL = 50.0                # ridge penalty
 AROUND = pd.Timedelta(days=4)          # games moved further than this from the rest of their round do not count for it
 X = "shrunk avg last5 mavg m3 m1 away start home edge allow n".split()
-SAVED = "https://christosvis.github.io/euroleague/picks.json"
+SAVED = "https://christosvis.github.io/euroleague/%spicks.json"
 
 def tables(con):
     con.executescript("""create table if not exists roster(season int, player text, team text, position text, active int, primary key(season,player,team));
@@ -23,11 +23,11 @@ def refresh(con, season, get=store.fetch):
     """Positions and current clubs from the API, and any saved picks the live site has and we lack. Returns warnings."""
     tables(con); warn = []
     try:
-        rows = [(season, "P" + p["person"]["code"].strip(), p["club"]["code"], p["positionName"], int(p["active"])) for p in get(f"{store.API}/E{season}/people?personType=J&limit=1000")["data"] if p.get("club") and p.get("positionName")]
+        rows = [(season, "P" + p["person"]["code"].strip(), p["club"]["code"], p["positionName"], int(p["active"])) for p in get(store.api(con.cup, season, "people?personType=J&limit=1000"))["data"] if p.get("club") and p.get("positionName")]
         if rows:
             with con: con.execute("delete from roster where season=?", (season,)); con.executemany("insert or replace into roster values(?,?,?,?,?)", rows)
     except (RuntimeError, urllib.error.HTTPError, KeyError) as e: warn.append(f"no player positions this time: {e}")
-    try: restore(con, get(SAVED))
+    try: restore(con, get(SAVED % store.FOLDER[con.cup]))
     except urllib.error.HTTPError as e:
         if e.code != 404: warn.append(f"could not read the saved picks: {e}")
     except (RuntimeError, KeyError, TypeError) as e: warn.append(f"could not read the saved picks: {e}")

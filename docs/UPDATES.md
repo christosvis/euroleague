@@ -4,13 +4,19 @@ GitHub's own schedule was four hours late on this repo in December 2026. Of 17 d
 
 ## The chain
 
-1. `clock.yml` waits on a timer, then runs `euroleague/clock.py`. This compares the official schedule with `loaded.json`, the list of games on the live site.
+1. `clock.yml` waits on a timer, then runs `euroleague/clock.py`. This compares the official schedules with `loaded.json` and `eurocup/loaded.json`, the lists of games on the live site.
 2. If a finished game is missing from the site, it starts `update.yml`. It also does this once a day, at the first look after 06:00 UTC, to pick up corrected stats.
 3. It then starts the next `clock.yml` run, which waits 15, 60 or 360 minutes: the longest wait that does not overshoot the next moment worth looking.
 
 It looks for a result from 1h45 to 5h after tip-off. After that, the game is left to the morning update.
 
 In a simulation of the 2026-27 schedule, a result was on the site 17 minutes after the final whistle in the typical case and 33 at worst. That assumes final stats arrive within 15 minutes, which has not been measured. It took about 15 looks and 3 updates a day.
+
+## Two competitions
+
+One update does both, Euroleague first. If the EuroCup download fails, the site is still published with the EuroCup games already stored. If more than ten finished EuroCup games are missing, the EuroCup pages and the switch are left out until they are loaded. Each database has its own cache in `update.yml`. Do not put both files in one cache step: GitHub would treat it as a new cache and start from nothing.
+
+To load a past season, run "Update the site" by hand with the season and the competition.
 
 ## The timers
 

@@ -79,17 +79,22 @@ ARTICLES = [("impact.html", "Which players make their team better?", "article.ht
             ("home-court.html", "Is home court worth less this season?", "home-court.html", homecourt, "2026-12-30")]
 LIST = ("articles.html", "Articles", "articles.html")
 
-# Light, dark or the device's own setting, remembered in this browser. It sits in the menu so that it runs before the page is drawn.
-THEME = """<label class="theme"><span>Theme</span><select id="theme" aria-label="Theme"><option value="">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label><script>
-{const s=document.getElementById('theme'),r=document.documentElement,set=v=>{if(v)r.dataset.theme=v;else delete r.dataset.theme;s.value=v};let v='';try{v=localStorage.getItem('theme')}catch{}set(v==='light'||v==='dark'?v:'');
-s.addEventListener('change',()=>{set(s.value);try{s.value?localStorage.setItem('theme',s.value):localStorage.removeItem('theme')}catch{}})}
+# Light or dark: a sun or a moon, whichever the press leads to. Follows the device until someone chooses otherwise, which is remembered in this browser.
+# Going back to the device's own setting clears the choice. It sits in the menu so that it runs before the page is drawn.
+THEME = """<button id="theme" class="theme" type="button"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2.5A10 10 0 1 0 15 21.5A9.8 9.8 0 0 1 15 2.5Z"/></svg></button><script>
+{const b=document.getElementById('theme'),r=document.documentElement,m=matchMedia('(prefers-color-scheme:dark)'),own=()=>m.matches?'dark':'light',now=()=>r.dataset.theme||own(),show=()=>{b.dataset.now=now();b.title=now()==='dark'?'Switch to light mode':'Switch to dark mode';b.setAttribute('aria-label',b.title)};let v='';try{v=localStorage.getItem('theme')}catch{}if(v==='light'||v==='dark')r.dataset.theme=v;show();m.addEventListener('change',show);
+b.addEventListener('click',()=>{const t=now()==='dark'?'light':'dark',same=t===own();if(same)delete r.dataset.theme;else r.dataset.theme=t;show();try{same?localStorage.removeItem('theme'):localStorage.setItem('theme',t)}catch{}})}
 </script>"""
-THEME_CSS = ".theme{margin:0 0 0 auto;display:flex;flex:none;font-weight:400;align-items:center;gap:8px;min-height:44px;font-size:14px}.theme select{display:inline-block;width:auto;min-height:0;margin:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mut);border-radius:4px;height:32px;padding:0 4px}@media(max-width:560px){.theme span{display:none}}@media print{.theme{display:none!important}}"
+THEME_CSS = ".theme{margin:0 -10px 0 auto;flex:none;width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:4px;color:inherit;cursor:pointer}.theme:hover{background:var(--soft)}.theme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.theme .moon{fill:currentColor;stroke:none}.theme[data-now=dark] .moon,.theme[data-now=light] .sun{display:none}@media print{.theme{display:none!important}}"
+CUPS_CSS = ".cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex-basis:100%;min-height:52px;margin:0 0 -4px}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
 
-def nav(current):
+def nav(current, cup="E", cups=("E",)):
+    """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
     here = LIST[0] if current in [a[0] for a in ARTICLES] else current      # inside an article, Articles is marked but still a way back
-    links = [f'<a href="{"./" if f == "index.html" else f}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
-    return "<nav>" + "".join(links) + THEME + "</nav>"
+    both = [p[0] for p in PAGES]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
+    switch = '<div class="cups" role="group" aria-label="Competition">' + "".join(f'<a href="{url(c, current if current in both or c == "E" else "index.html")}"{" aria-current=true" if c == cup else ""}>{store.CUPS[c][1]}</a>' for c in cups) + "</div>" if len(cups) > 1 else ""
+    links = [f'<a href="{url(cup if f in both else "E", f)}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
+    return "<nav>" + switch + "".join(links) + THEME + "</nav>"
 
 # Team logos: pages call logo(code or name) in front of a team's name. Clubs without one just get no picture.
 LOGO_CSS = ".logo{height:1.25em;width:1.25em;object-fit:contain;vertical-align:-.28em;margin-right:.4em;display:inline-block;background:#fff;border-radius:4px;padding:1px;box-sizing:border-box}.gap .logo{margin-left:.25em}h1 .logo{height:1em;width:1em;vertical-align:-.14em;margin-right:.3em}"
@@ -97,32 +102,34 @@ LOGO_JS = "const LOGO=%s,logo=t=>LOGO[t]?`<img class=\"logo\" src=\"logos/${LOGO
 
 def logos(con, season):
     """Write the logo files and return {code or name: code}."""
-    (SITE / "logos").mkdir(exist_ok=True); png = dict(con.execute("select team,png from logos")); out = {}
-    for t, b in png.items(): (SITE / "logos" / f"{t}.png").write_bytes(b)
+    out_dir = SITE / store.FOLDER[con.cup] / "logos"; out_dir.mkdir(parents=True, exist_ok=True); png = dict(con.execute("select team,png from logos")); out = {}
+    for t, b in png.items(): (out_dir / f"{t}.png").write_bytes(b)
     for s in ("home", "away"):
         for t, n in con.execute(f"select distinct {s},{s}_name from games where season between ? and ? order by season", (season - 3, season)):
             if t in png: out[t] = out[n] = t
     return out
 
-def write(file, template, data, logo={}, title=""):
+def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8").replace("/*COURT*/", (ROOT / "pages" / "court.js").read_text(encoding="utf-8"))
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
-    html = html.replace("<!--TITLE-->", title).replace("</style>", THEME_CSS + "\n</style>", 1)
+    html = html.replace("<!--TITLE-->", title).replace("{{CUP}}", store.CUPS[cup][1]).replace("</style>", CUPS_CSS + THEME_CSS + "\n</style>", 1)
     for mark in ("/*DATA*/null", "<!--NAV-->"):
         if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
     body = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
-    tmp = SITE / (file + ".tmp"); tmp.write_text(html.replace("<!--NAV-->", nav(file)).replace("/*DATA*/null", body), encoding="utf-8"); os.replace(tmp, SITE / file)
-    print(f"Built site/{file}")
+    out = SITE / store.FOLDER[cup] / file; tmp = out.with_suffix(".tmp"); tmp.write_text(html.replace("<!--NAV-->", nav(file, cup, cups)).replace("/*DATA*/null", body), encoding="utf-8"); os.replace(tmp, out)
+    print(f"Built site/{store.FOLDER[cup]}{file}")
 
-def build(con, season):
-    SITE.mkdir(exist_ok=True); logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
-        games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []
-    for file, title, template, data, day in ARTICLES:
-        d = data(con, season); write(file, template, common | d, logo, title)
-        if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
-    write(LIST[0], LIST[2], common | dict(articles=listed))
-    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo)
+def build(con, season, cups=("E",)):
+    """Write every page of con's competition. cups lists the competitions being built, for the switch. Articles are about the Euroleague only."""
+    logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
+        games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []; out = SITE / store.FOLDER[con.cup]
+    if con.cup == "E":
+        for file, title, template, data, day in ARTICLES:
+            d = data(con, season); write(file, template, common | d, logo, title, cups=cups)
+            if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
+        write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
+    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo, cup=con.cup, cups=cups)
     from . import fantasy
-    (SITE / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us
+    (out / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us
     loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
-    (SITE / "loaded.json").write_text(json.dumps(dict(season=season, built=common["built"], games=loaded)), encoding="utf-8")     # for clock.py
+    (out / "loaded.json").write_text(json.dumps(dict(season=season, built=common["built"], games=loaded)), encoding="utf-8")     # for clock.py

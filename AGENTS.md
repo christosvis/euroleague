@@ -1,6 +1,6 @@
 # Instructions for agents
 
-This repo builds a static site about Euroleague basketball from a public API and publishes it on GitHub Pages. Read this file first, then the item you are building in [docs/PLAN.md](docs/PLAN.md).
+This repo builds a static site about Euroleague and EuroCup basketball from a public API and publishes it on GitHub Pages. Read this file first, then the item you are building in [docs/PLAN.md](docs/PLAN.md).
 
 ## Commands
 
@@ -8,7 +8,8 @@ This repo builds a static site about Euroleague basketball from a public API and
 |---|---|
 | Fetch new games and rebuild | `uv run update.py` |
 | Rebuild without downloading | `uv run update.py --no-download` |
-| Load a past season | `uv run update.py --season 2025 --no-build` |
+| Load a past season | `uv run update.py --season 2025 --cup E --no-build` |
+| Only one competition | add `--cup E` (Euroleague) or `--cup U` (EuroCup) |
 | Tests | `uv run python -m unittest discover tests` |
 
 The site is written to `site/`. Open `site/index.html` directly; no server is needed.
@@ -52,7 +53,8 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 ## Rules
 
 - **Be gentle with the API.** Every request goes through `store.fetch`, one at a time, `GAP` seconds apart. Never download in parallel and never lower `GAP`: the API answers with 429 and blocks for minutes.
-- **Never commit data.** `euroleague.db` and `site/` are ignored on purpose. Do not commit raw API responses either.
+- **Keep the competitions apart.** Each has its own database, and `con.cup` says which one a connection is. Pages in `PAGES` are built for both, so write `{{CUP}}` in a template where the name belongs, and never assume 20 teams or one table. Articles are about the Euroleague only.
+- **Never commit data.** `euroleague.db`, `eurocup.db` and `site/` are ignored on purpose. Do not commit raw API responses either.
 - **Never publish a half-loaded season.** `store.missing` lists finished games that are not stored. Check it before trusting any total.
 - **No leaks from the future.** A number shown for round 10 may only use what was known after round 10. Forecasts are made before the games they are scored on. The two exceptions are listed in `docs/METHODS.md`.
 - **Never change saved fantasy picks.** They are a public record. Do not edit the `picks` table or `picks.json` once a round has started.

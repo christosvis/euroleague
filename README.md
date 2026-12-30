@@ -1,6 +1,6 @@
 # Euroleague
 
-Euroleague basketball pages that rebuild themselves after every round.
+Euroleague and EuroCup basketball pages that rebuild themselves after every round.
 
 **Live site: https://christosvis.github.io/euroleague/**
 
@@ -23,6 +23,8 @@ The [similar players page](https://christosvis.github.io/euroleague/similar.html
 
 The [fantasy page](https://christosvis.github.io/euroleague/fantasy.html) picks ten players for the next round, and keeps an open record of how earlier picks did.
 
+The [EuroCup](https://christosvis.github.io/euroleague/eurocup/) has the same pages, apart from the articles. A switch in the menu moves between the two.
+
 [docs/PLAN.md](docs/PLAN.md) lists what gets built next.
 
 ## Run it yourself
@@ -31,7 +33,7 @@ You need [uv](https://docs.astral.sh/uv/).
 
     uv run update.py --open
 
-The first run downloads the whole season at about one request a second, so allow about 20 minutes. After that, a full round takes about a minute and a half. `uv run update.py --help` lists the options.
+The first run downloads both competitions at about one request a second, so allow about 40 minutes. Add `--cup E` for the Euroleague only. After that, a full round takes about a minute and a half. `uv run update.py --help` lists the options.
 
 ## How it stays up to date
 

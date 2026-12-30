@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Euroleague similar players</title>
-<meta name="description" content="Pick a Euroleague player and see who plays most like them, this season and in the three before it, and which traits they share.">
+<html lang="en"><head><meta charset="utf-8"><title>{{CUP}} similar players</title>
+<meta name="description" content="Pick a {{CUP}} player and see who plays most like them, this season and in the three before it, and which traits they share.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
 <style>
@@ -24,7 +24,7 @@ h3{font-size:14px;font-weight:600;color:var(--mut);margin:18px 0 0}.trait{displa
 <header class="hero"><div class="pick"><label>Find a player<input id="find" list="names" placeholder="Type a name" autocomplete="off"></label><label>Their season<select id="year"></select></label><label>Look for matches in<select id="pool"></select></label></div><h1 id="name" aria-live="polite"></h1><p id="lede"></p><p id="miss" class="miss" role="status" hidden></p><datalist id="names"></datalist></header>
 <main><section><h2>Plays most like</h2><ol id="list"></ol><p class="note" id="listnote"></p><div class="own" id="own"></div></section>
 <section id="side"></section></main>
-<footer><p>This compares how players play, not how well. Two players can match and be far apart in quality. It uses shot areas, how often a player finishes a play, passing, rebounds, blocks and steals while on court. It knows nothing about height, position, speed or defence away from the ball.</p><p>Every number is judged against that season’s other players and pulled toward the average when it rests on few chances. Traits that stay steady from one season to the next count more. Only players with <span id="least"></span> minutes or more in a season are included. Euroleague games only.</p><p id="built"></p></footer>
+<footer><p>This compares how players play, not how well. Two players can match and be far apart in quality. It uses shot areas, how often a player finishes a play, passing, rebounds, blocks and steals while on court. It knows nothing about height, position, speed or defence away from the ball.</p><p>Every number is judged against that season’s other players and pulled toward the average when it rests on few chances. Traits that stay steady from one season to the next count more. Only players with <span id="least"></span> minutes or more in a season are included. {{CUP}} games only.</p><p id="built"></p></footer>
 <script>
 {
 /*LOGO*/

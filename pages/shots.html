@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Euroleague shot maps</title>
-<meta name="description" content="Where every Euroleague team and player shoots from this season, how many points those shots bring, and how that compares with the league.">
+<html lang="en"><head><meta charset="utf-8"><title>{{CUP}} shot maps</title>
+<meta name="description" content="Where every {{CUP}} team and player shoots from this season, how many points those shots bring, and how that compares with the league.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
 <style>
@@ -45,11 +45,11 @@ const st={team:-1,player:-1,side:'for',mode:'pps',kind:'all'};
 const kind=s=>st.kind==='all'||s.v==st.kind;
 const sum=a=>{const r={n:a.length,pts:0,z:Z.map(()=>[0,0])};for(const s of a){r.pts+=s.pts;r.z[s.z][0]++;r.z[s.z][1]+=s.pts}r.pps=r.n?r.pts/r.n:0;return r};
 const draw=()=>{
-const pl=st.player>=0,tm=st.team>=0&&!pl,who=pl?P[st.player][1]:tm?T[st.team][1]:'Euroleague',league=!pl&&!tm;
+const pl=st.player>=0,tm=st.team>=0&&!pl,who=pl?P[st.player][1]:tm?T[st.team][1]:'{{CUP}}',league=!pl&&!tm;
 if(league&&st.mode==='diff'||!pl&&st.mode==='dots')st.mode='pps';
 const all=S.filter(kind),mine=pl?all.filter(s=>s.p===st.player):tm?all.filter(s=>(st.side==='for'?s.t:s.o)===st.team):all,me=sum(mine),lg=sum(all);
 $('side').hidden=!tm;$('mode').hidden=league;for(const b of $('mode').children){b.hidden=b.dataset.v==='dots'&&!pl;b.setAttribute('aria-pressed',b.dataset.v===st.mode)}for(const b of $('side').children)b.setAttribute('aria-pressed',b.dataset.v===st.side);
-$('team').value=st.team;fillPlayers();$('player').value=st.player;$('kind').value=st.kind;$('name').innerHTML=(tm?logo(T[st.team][0]):'')+esc(tm&&st.side==='against'?who+' on defence':who);document.title=(league?'Euroleague':who)+' shot map';
+$('team').value=st.team;fillPlayers();$('player').value=st.player;$('kind').value=st.kind;$('name').innerHTML=(tm?logo(T[st.team][0]):'')+esc(tm&&st.side==='against'?who+' on defence':who);document.title=(league?'{{CUP}}':who)+' shot map';
 // one plain sentence: the area where this shot mix differs most from the league
 let say='';if(me.n){if(league){const o=Z.map((z,i)=>[z[0],lg.z[i][0]?lg.z[i][1]/lg.z[i][0]:null]).filter(z=>z[1]!=null).sort((a,b)=>b[1]-a[1]);say=`Every ${st.kind==='all'?'':{2:'two-point ',3:'three-point '}[st.kind]}shot through round ${D.round}. ${o[0][0].replace('At the','Shots at the')} pay best at ${o[0][1].toFixed(2)} points each; ${o.at(-1)[0].toLowerCase()} pay least at ${o.at(-1)[1].toFixed(2)}.`}
 else if(me.n<30)say=`Only ${me.n} shot${me.n===1?'':'s'}, so read this map as a record and not a pattern.`;
