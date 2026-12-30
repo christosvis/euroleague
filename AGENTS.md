@@ -25,6 +25,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
 | `euroleague/lineups.py` | Counts for every five on court, for the lineup explorer |
 | `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
+| `euroleague/homecourt.py` | Numbers behind the home court article |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
 | `euroleague/clock.py` | Decides when the site needs an update. Run by `.github/workflows/clock.yml`; see [UPDATES.md](docs/UPDATES.md). |

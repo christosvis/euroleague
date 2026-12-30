@@ -90,3 +90,19 @@ Steals are the least steady trait (correlation 0.53 between seasons) and count l
 - The shot model and the in-game model are fitted on the whole season so far, so past rounds are described with slightly better models than existed then. Forecasts and season odds do not do this.
 - Five-man lineups are not ranked. After 19 rounds only one five had played 60 minutes together.
 - Season odds assume the 2025-26 format: six teams go to the playoffs and places seven to ten enter the play-in.
+
+## Home court
+
+Behind the [home court article](https://christosvis.github.io/euroleague/home-court.html), in `euroleague/homecourt.py`. It covers every game before the playoffs since 2006-07. "Usual" pools all past seasons except 2020-21, when most games had no fans: 63.2% home wins.
+
+Results on 30 December 2026, after 195 games:
+
+- **How rare:** at the usual rate, 106 or fewer home wins in 195 games has a 0.7% chance. We looked because the number was low, so the fair question is how often at least one of 21 seasons would look this bad: 14%.
+- **Past seasons differ no more than luck.** The spread between their home win rates is 1.8 points; chance alone would give 3.2. So there is no evidence that home court was ever worth more in one season than another, 2020-21 aside.
+- **Margin:** home teams win by 2.8 points on average, usually 3.9. That gap is 1.3 standard errors, well within luck.
+- **Close games:** 23 of 57 decided by five points or fewer, usually 57%. They are 29% of the games and about half of the missing wins.
+- **What predicts the rest of a season:** over 16 past seasons the usual rate missed by 6.3 points and the season so far by 7.2. The usual rate was closer in 10 of the 16, so this is weak evidence.
+- **Moved games:** 22 home games were played in another country. Home teams won 12 of them; without them the rate is 54.3%.
+- **Forecast on record:** at the usual rate for the remaining 185 games, the season ends between 55.8% and 61.6% (90% range). It is fixed in `SAID` and must not be edited.
+
+The text on the page is chosen from the numbers, so it can change its answer. "Yes" needs less than a 5% chance that any of the seasons would look this bad.
