@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, build, clock, homecourt, lineups, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, articles, build, clock, homecourt, lineups, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -151,6 +151,15 @@ class T(unittest.TestCase):
             if "/E2006/" in url: raise RuntimeError("down")
             return real(url)
         con = store.connect(":memory:"); new, _, _, warn = store.update(con, 2030, get); self.assertEqual(len(new), 1); self.assertTrue(any("2006" in w for w in warn))
+    def test_attacks_and_timeouts(self):
+        P = lambda *r: articles.possessions([(i, *x) for i, x in enumerate(r)], "A", "B")
+        a = P((5, "2FGM", "A", "p", 2, 0), (5, "TOUT", "B", None, 2, 0), (20, "3FGA", "B", "q", 2, 0), (21, "O", "B", "q", 2, 0), (24, "3FGM", "B", "q", 2, 3), (40, "TO", "A", "p", 2, 3), (45, "TOUT_TV", None, None, 2, 3), (50, "2FGA", "B", "q", 2, 3))
+        self.assertEqual([(p["team"], p["pts"], p["how"], p["called"], p["late"], p["before"]) for p in a], [("A", 2, "period", set(), False, 0), ("B", 3, "score", {"B"}, False, -2), ("A", 0, "score", set(), False, -1), ("B", 0, "other", {"TV"}, True, 1)])
+    def test_ranges_and_missing_seasons(self):
+        rng = np.random.default_rng(1); hit = 0
+        for _ in range(300): x = rng.normal(1, 1, 400); r = articles.ratio(x, np.ones(400), np.arange(400) // 10); hit += r[1] <= 1 <= r[2]
+        self.assertGreater(hit, 265); self.assertLess(hit, 298); r = articles.ratio([1, 2, 3], [1, 1, 1], [1, 2, 3]); self.assertEqual(articles.gap(r, r)[0:3], (0, 0, 0))
+        for f in (articles.midrange, articles.timeouts, articles.clutch): self.assertFalse(f(store.connect(":memory:"), 2030)["ready"])
     def test_logos_are_kept_and_never_stop_an_update(self):
         con = store.connect(":memory:"); asked = []; club = lambda c, u: dict(club=dict(code=c, images=dict(crest=u)))
         def png(url):

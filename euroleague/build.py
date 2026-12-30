@@ -25,6 +25,18 @@ def similar(con, season):
     from . import similar
     return similar.report(con, season)
 
+def midrange(con, season):
+    from . import articles
+    return articles.midrange(con, season)
+
+def timeouts(con, season):
+    from . import articles
+    return articles.timeouts(con, season)
+
+def clutch(con, season):
+    from . import articles
+    return articles.clutch(con, season)
+
 def homecourt(con, season):
     from . import homecourt
     return homecourt.report(con, season)
@@ -36,7 +48,10 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("lineups.html", "Lineups", "lineups.html", lineups),
          ("similar.html", "Similar players", "similar.html", similar)]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
-ARTICLES = [("home-court.html", "Is home court worth less this season?", "home-court.html", homecourt, "2026-12-30")]
+ARTICLES = [("clutch.html", "Is anyone really clutch?", "article.html", clutch, "2026-12-30"),
+            ("timeouts.html", "Do timeouts stop a run?", "article.html", timeouts, "2026-12-30"),
+            ("mid-range.html", "Is the mid-range shot dying?", "article.html", midrange, "2026-12-30"),
+            ("home-court.html", "Is home court worth less this season?", "home-court.html", homecourt, "2026-12-30")]
 LIST = ("articles.html", "Articles", "articles.html")
 
 def nav(current):
@@ -57,9 +72,10 @@ def logos(con, season):
             if t in png: out[t] = out[n] = t
     return out
 
-def write(file, template, data, logo={}):
+def write(file, template, data, logo={}, title=""):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8").replace("/*COURT*/", (ROOT / "pages" / "court.js").read_text(encoding="utf-8"))
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
+    html = html.replace("<!--TITLE-->", title)
     for mark in ("/*DATA*/null", "<!--NAV-->"):
         if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
     body = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
@@ -70,7 +86,8 @@ def build(con, season):
     SITE.mkdir(exist_ok=True); logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []
     for file, title, template, data, day in ARTICLES:
-        d = data(con, season); write(file, template, common | d); listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
+        d = data(con, season); write(file, template, common | d, logo, title)
+        if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
     write(LIST[0], LIST[2], common | dict(articles=listed))
     for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo)
     loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
