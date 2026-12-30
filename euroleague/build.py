@@ -25,6 +25,22 @@ def similar(con, season):
     from . import similar
     return similar.report(con, season)
 
+def lift(con, season):
+    from . import articles
+    return articles.lift(con, season)
+
+def feeds(con, season):
+    from . import articles
+    return articles.feeds(con, season)
+
+def fouls(con, season):
+    from . import articles
+    return articles.fouls(con, season)
+
+def tired(con, season):
+    from . import articles
+    return articles.tired(con, season)
+
 def midrange(con, season):
     from . import articles
     return articles.midrange(con, season)
@@ -48,7 +64,11 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("lineups.html", "Lineups", "lineups.html", lineups),
          ("similar.html", "Similar players", "similar.html", similar)]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
-ARTICLES = [("clutch.html", "Is anyone really clutch?", "article.html", clutch, "2026-12-30"),
+ARTICLES = [("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
+            ("passing.html", "Who feeds whom?", "article.html", feeds, "2026-12-30"),
+            ("foul-trouble.html", "Should a player in foul trouble sit?", "article.html", fouls, "2026-12-30"),
+            ("rest.html", "Do tired teams fade?", "article.html", tired, "2026-12-30"),
+            ("clutch.html", "Is anyone really clutch?", "article.html", clutch, "2026-12-30"),
             ("timeouts.html", "Do timeouts stop a run?", "article.html", timeouts, "2026-12-30"),
             ("mid-range.html", "Is the mid-range shot dying?", "article.html", midrange, "2026-12-30"),
             ("home-court.html", "Is home court worth less this season?", "home-court.html", homecourt, "2026-12-30")]

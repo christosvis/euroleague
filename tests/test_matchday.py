@@ -159,7 +159,7 @@ class T(unittest.TestCase):
         rng = np.random.default_rng(1); hit = 0
         for _ in range(300): x = rng.normal(1, 1, 400); r = articles.ratio(x, np.ones(400), np.arange(400) // 10); hit += r[1] <= 1 <= r[2]
         self.assertGreater(hit, 265); self.assertLess(hit, 298); r = articles.ratio([1, 2, 3], [1, 1, 1], [1, 2, 3]); self.assertEqual(articles.gap(r, r)[0:3], (0, 0, 0))
-        for f in (articles.midrange, articles.timeouts, articles.clutch): self.assertFalse(f(store.connect(":memory:"), 2030)["ready"])
+        for f in (articles.midrange, articles.timeouts, articles.clutch, articles.feeds, articles.tired, articles.fouls, articles.lift): self.assertFalse(f(store.connect(":memory:"), 2030)["ready"])
     def test_logos_are_kept_and_never_stop_an_update(self):
         con = store.connect(":memory:"); asked = []; club = lambda c, u: dict(club=dict(code=c, images=dict(crest=u)))
         def png(url):
