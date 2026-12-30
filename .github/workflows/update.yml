@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       load_season:
-        description: "Also load a past season, by start year (2025 means 2025-26). Takes about 25 minutes."
+        description: "Also load a past season, by start year (2025 means 2025-26). Takes 35 to 60 minutes."
         default: ""
 permissions:
   contents: read

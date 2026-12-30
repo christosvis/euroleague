@@ -63,6 +63,11 @@ def tidy(name):
 
 def names(con): return {p: tidy(n) for p, n in con.execute("select player,name from players")}
 
+def respell(con, season):
+    """Use this season's spelling of every name, whatever order the seasons were loaded in."""
+    for (body,) in con.execute("select body from raw where season=? and part='Boxscore' order by game", (season,)).fetchall():
+        with con: con.executemany("insert or replace into players values(?,?)", parse_box(json.loads(gzip.decompress(body)), ("", ""))[1].items())
+
 def nice(s):
     s = re.sub(r"\s+", " ", s or "").strip()
     fix = {"Leday": "LeDay", "Horton Tucker": "Horton-Tucker"}
@@ -143,6 +148,7 @@ def update(con, season, get=fetch):
         if any(not parts[p] for p in PARTS) or parts["PlaybyPlay"].get("Live") or parts["Boxscore"].get("Live"): waiting.append(f"{label}: stats not final yet"); continue
         bad = load_game(con, g, parts); (fixed if c in have else new).append(label); print("  " + label, flush=True)
         warn += [f"{label}: {b}" for b in bad]
+    respell(con, season)
     return new, fixed, waiting, warn
 
 def missing(con, season):

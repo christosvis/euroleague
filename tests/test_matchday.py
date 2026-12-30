@@ -1,5 +1,5 @@
 """Run with: uv run python -m unittest discover tests"""
-import datetime as dt, io, unittest, urllib.error
+import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
 from euroleague import analyse, build, lineups, scouting, shotmaps, store
@@ -49,6 +49,12 @@ class T(unittest.TestCase):
         off, dfn, pace, league, _ = scouting.team_rates(pd.DataFrame([a, b]), {1: 40.0})
         self.assertAlmostEqual(off.efg["A"], 35 / 60); self.assertAlmostEqual(off.orb["A"], 10 / 30); self.assertAlmostEqual(pace["A"], (64.4 + 70.8) / 2)
         for k in off: self.assertAlmostEqual(off[k]["A"], dfn[k]["B"]); self.assertAlmostEqual(off[k]["B"], dfn[k]["A"])
+    def test_current_spelling_wins(self):
+        con = store.connect(":memory:"); keys = "FieldGoalsAttempted2 FieldGoalsAttempted3 Points Plusminus IsStarter".split()
+        for season, name in ((2026, "DOZIER, PJ"), (2024, "DOZIER JR, PERRY")):
+            body = dict(Stats=[dict(PlayersStats=[dict.fromkeys(keys, 0) | dict(Player_ID="P1  ", Player=name, Minutes="1:00")]), dict(PlayersStats=[])])
+            con.execute("insert into raw values(?,1,'Boxscore','',?)", (season, gzip.compress(json.dumps(body).encode()))); store.respell(con, season)
+        self.assertEqual(store.names(con)["P1"], "Perry Dozier Jr."); store.respell(con, 2026); self.assertEqual(store.names(con)["P1"], "PJ Dozier")
     def test_score_is_counted_from_baskets(self):
         con = store.connect(":memory:")
         for g, final in ((1, (3, 2)), (2, (9, 9))):
