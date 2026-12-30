@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, articles, build, clock, homecourt, lineups, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, recap, scouting, shotmaps, similar, store, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -170,6 +170,31 @@ class T(unittest.TestCase):
         self.assertEqual(store.save_logos(con, 2030, data("a"), None, png), []); store.save_logos(con, 2030, data("a"), None, png); self.assertEqual(asked, ["a?width=96"])
         self.assertEqual(len(store.save_logos(con, 2030, data("bad"), None, png)), 1); self.assertEqual([tuple(r) for r in con.execute("select team,url from logos")], [("AAA", "a")])
         store.save_logos(con, 2030, data("new"), None, png); self.assertEqual(con.execute("select url from logos").fetchone()[0], "new")
+    def league(self, bump=0):
+        """Four teams, eight finished rounds a week apart and a ninth in two days. bump changes the PIRs of round 8."""
+        con = store.connect(":memory:"); fantasy.tables(con); t0 = pd.Timestamp("2030-10-01T18:00Z"); rng = np.random.default_rng(1); n = 0
+        for r in range(1, 10):
+            for a, b in [("A", "B"), ("C", "D")] if r % 2 else [("B", "C"), ("D", "A")]:
+                n += 1; tip = (t0 + pd.Timedelta(days=7 * r)).isoformat(); con.execute("insert into games values(2030,?,?,'RS',?,?,?,?,?,?,80,75,0,0)", (n, r, int(r < 9), tip, a, b, a, b))
+                if r < 9: con.execute("insert into raw values(2030,?,'Boxscore',?,?)", (n, tip, gzip.compress(json.dumps(dict(Stats=[dict(PlayersStats=[dict(Player_ID=f"P{t}{i}", Team=t, Minutes="20:00" if i else "DNP" if r == 7 else "25:00", Valuation=int(rng.integers(0, 25)) + (bump if r == 8 else 0), IsStarter=1) for i in range(7)]) for t in (a, b)])).encode())))
+        con.executemany("insert into roster values(2030,?,?,?,1)", [(f"P{t}{i}", t, ("Guard", "Guard", "Guard", "Forward", "Forward", "Forward", "Center")[i]) for t in "ABCD" for i in range(7)]); return con, t0 + pd.Timedelta(days=61)
+    def test_fantasy_picks_and_totals(self):
+        con, t = self.league(); d = fantasy.report(con, 2030, t); self.assertEqual(d["next"]["n"], 9); self.assertEqual([r["n"] for r in d["rounds"]], [6, 7, 8])
+        for r in d["rounds"]:
+            for ten in (r["ours"], r["best"]): self.assertEqual([sum(p["pos"] == k for p in ten) for k, _ in fantasy.NEED], [4, 4, 2]); self.assertEqual(len({p["name"] for p in ten}), 10)
+            self.assertFalse(r["real"]); self.assertEqual(r["total"][0], sum(p["pir"] for p in r["ours"])); self.assertGreaterEqual(r["total"][2], max(r["total"][:2]))
+    def test_fantasy_never_looks_ahead(self):
+        a, b = [fantasy.report(*(lambda c, t: (c, 2030, t))(*self.league(k)))["rounds"] for k in (0, 40)]; pick = lambda r: [(p["name"], p["exp"]) for p in r["ours"]]
+        self.assertEqual([pick(r) for r in a], [pick(r) for r in b]); self.assertNotEqual(a[-1]["total"], b[-1]["total"])
+    def test_fantasy_picks_lock_when_the_round_starts(self):
+        con, t = self.league(); fantasy.report(con, 2030, t); body = lambda: con.execute("select made,body from picks where round=9").fetchone()[:]; first = body()
+        fantasy.report(con, 2030, t + pd.Timedelta(hours=1)); again = body(); self.assertNotEqual(first[0], again[0])          # still open, so made again
+        con.execute("update raw set body=(select body from raw where game=1) where game=2"); fantasy.report(con, 2030, t + pd.Timedelta(days=5)); self.assertEqual(body(), again)
+    def test_fantasy_record_survives_a_lost_database(self):
+        con, t = self.league(); fantasy.report(con, 2030, t); saved = json.loads(json.dumps(fantasy.export(con))); new = store.connect(":memory:"); fantasy.tables(new); fantasy.restore(new, saved); self.assertEqual(fantasy.export(new), saved)
+        late = json.loads(json.dumps(saved)); late["picks"][0].update(made=(pd.Timestamp(late["picks"][0]["starts"]) + pd.Timedelta(hours=1)).isoformat(), players=[]); fantasy.restore(new, late); self.assertEqual(fantasy.export(new), saved)
+        def gone(url): raise urllib.error.HTTPError(url, 500, "", {}, None)
+        self.assertEqual(len(fantasy.refresh(new, 2030, gone)), 2); self.assertEqual(fantasy.export(new), saved)
     def test_every_page_has_its_marks(self):
         for file, template in [(p[0], p[2]) for p in build.PAGES + build.ARTICLES + [build.LIST]]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")

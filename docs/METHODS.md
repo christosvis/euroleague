@@ -129,9 +129,9 @@ Four more articles in `euroleague/articles.py`, with the same rules as above. Re
 - **Foul trouble** ([page](https://christosvis.github.io/euroleague/foul-trouble.html)). Players averaging 20 minutes or more. After two fouls in the first quarter, 454 of 614 were off within 45 seconds and 86 were still on after two minutes. Margin to half-time: gap −0.6 points for sitting (−2.4 to 1.3). Personal fouls are all `CM` events plus `OF`, which match the box scores exactly.
 - **Rest** ([page](https://christosvis.github.io/euroleague/rest.html)). 5,081 games since 2006-07, with a rating for every team each season. Two nights' rest against a rested team: 0.0 points (−1.6 to 1.6), 212 games. Second road game in two nights: +0.1 (−1.8 to 2.0). Domestic games are missing, which is the main weakness.
 
-## Predicting PIR, for a fantasy page
+## Fantasy picks
 
-A test only; nothing on the site uses it yet. PIR is `Valuation` in the box scores. For each round from the sixth on, a ridge regression predicts every player's PIR from what was known before: average so far, last five games, minutes, starts, home court, team strength and the opponent. Players who then did not play count as zero.
+Behind the [fantasy page](https://christosvis.github.io/euroleague/fantasy.html), in `euroleague/fantasy.py`. PIR is `Valuation` in the box scores. For each round from the sixth on, a ridge regression predicts every player's PIR from what was known before: average so far, last five games, minutes, starts, home court, team strength and the opponent. Players who then did not play count as zero.
 
 | Season | Model error | Season average error | Ten picks: model | Ten picks: season average | Best possible |
 |---|---|---|---|---|---|
@@ -141,6 +141,15 @@ A test only; nothing on the site uses it yet. PIR is `Valuation` in the box scor
 | 2026-27, 15 rounds | 6.99 | 7.39 | 170.9 | 159.1 | 274.5 |
 
 Picks are four guards, four forwards and two centres, with no budget. The model beat the season average in 76 of 133 rounds. The gain is real but small, about 3%. About 18% of candidates do not play in a given game, so injury news would help more than a better formula. Decision trees were no clear improvement.
+
+How the page keeps an honest record:
+
+- Every update before a round makes the picks again and saves them. Once the round's first game starts, they never change.
+- Saved picks are published in `picks.json` on the site. If the database is lost, the next update reads them back, ignoring any made after the round started.
+- Rounds from before the page existed are worked out afterwards, using only games before that round, and are marked as a test.
+- A game moved more than four days from the rest of its round does not count for that round.
+- Only players at the club now can be picked for the next round. Positions come from the API, and past rounds use today's positions.
+- "Best possible" is the ten with the highest PIR by position. It shows how much luck there is, and no method would come close.
 
 ## Home court
 

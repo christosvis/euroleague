@@ -25,6 +25,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
 | `euroleague/lineups.py` | Counts for every five on court, for the lineup explorer |
 | `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
+| `euroleague/fantasy.py` | Predicted PIR, the picks for each round and their saved record |
 | `euroleague/homecourt.py` | Numbers behind the home court article |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
@@ -54,6 +55,7 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 - **Never commit data.** `euroleague.db` and `site/` are ignored on purpose. Do not commit raw API responses either.
 - **Never publish a half-loaded season.** `store.missing` lists finished games that are not stored. Check it before trusting any total.
 - **No leaks from the future.** A number shown for round 10 may only use what was known after round 10. Forecasts are made before the games they are scored on. The two exceptions are listed in `docs/METHODS.md`.
+- **Never change saved fantasy picks.** They are a public record. Do not edit the `picks` table or `picks.json` once a round has started.
 - **Check that inputs do not contain the answer.** Some fields in the feed are only filled in after the fact. See the flags note in `docs/DATA.md`. If a group of shots or games looks perfect, suspect the data.
 - **Say how sure you are.** Compare every model with a simple baseline. Do not rank players on tiny samples; state the minimum used.
 - **Do not copy code** from `giasemidis/euroleague_api` (GPLv3 or a paid licence) or from the other repos listed in the plan, which had no licence file when checked in December 2026.

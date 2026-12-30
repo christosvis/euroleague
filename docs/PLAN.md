@@ -125,11 +125,13 @@ Left to do:
 
 ## 12. Fantasy picks
 
-- **Shows:** predicted PIR for the next round, our ten picks, how last rounds' picks did, and the best ten in hindsight.
-- **Ready:** the prediction, tested in [METHODS.md](METHODS.md#predicting-pir-for-a-fantasy-page), and positions from the API's `people` list.
-- **Honesty rule:** save the picks before the round starts and never change them. Scores for rounds before the page existed are a test, and must say so.
-- **Owner decides:** player prices. The official game has a 100-credit budget. We found no public price feed, and the operator's terms claim rights over its databases and allow non-commercial use only. Without prices, show the best players by position, not a full legal team.
-- **Watch for:** injuries. About 18% of candidates do not play. Scoring rules must be confirmed in the official game before copying them.
+Live at https://christosvis.github.io/euroleague/fantasy.html. Four guards, four forwards and two centres for the next round, saved before it starts, with every past round against the season average and the best possible ten. Method and test in [METHODS.md](METHODS.md#fantasy-picks).
+
+Left for later:
+
+- **Prices (owner decides).** The official game has a 100-credit budget. We found no public price feed, and the operator's terms claim rights over its databases and allow non-commercial use only. Without prices this is a list of the best players, not a full legal team.
+- **Injuries.** The biggest gain still open: about 18% of candidates do not play in a given game. It needs a source we are allowed to use.
+- **Captain, bench and coach.** Confirm the scoring rules in the official game first.
 
 ---
 

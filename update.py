@@ -1,7 +1,7 @@
 """Download new games and rebuild every page:  uv run update.py --open
 Exit codes: 0 fine, 1 something needs a person."""
 import argparse, datetime as dt, os, pathlib, sys, webbrowser
-from euroleague import build, store
+from euroleague import build, fantasy, store
 
 TOO_MANY = 10      # with more finished games than this missing, keep the old page instead of building a bad one
 LATE = 24          # hours after tip-off when missing stats stop being normal
@@ -21,6 +21,7 @@ def main():
         print(f"Checking for new {a.season}-{(a.season + 1) % 100:02d} games", flush=True)
         new, fixed, waiting, warn = store.update(con, a.season)
         print(f"{len(new)} new, {len(fixed)} checked again for corrections")
+        if not a.no_build: warn += fantasy.refresh(con, a.season)
         for w in warn: print("  CHECK:", w)
         for w in waiting: print("  NOT LOADED:", w)
     gone = store.missing(con, a.season); late = [g for g in gone if store.now() - store.when(g["tip"]) > dt.timedelta(hours=LATE)]
