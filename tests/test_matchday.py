@@ -105,15 +105,16 @@ class T(unittest.TestCase):
         rows = [(0, "BP", "", ""), (20, "3FGM", "H", "h1"), (22, "AS", "H", "h2"), (40, "2FGA", "A", "a1"), (41, "D", "H", "h2"), (50, "OUT", "H", "h2"), (60, "2FGM", "A", "a1"), (80, "TO", "H", "h1")]
         con.executemany("insert into events(season,game,seq,t,type,team,player,home_pts,away_pts) values(1,1,?,?,?,?,?,0,0)", [(i, *r) for i, r in enumerate(rows)])
         con.executemany("insert into shots(season,game,seq,team,player,value,made,x,y) values(1,1,?,?,?,?,?,0,?)", [(0, "H", "h1", 3, 1, 700), (1, "A", "a1", 2, 0, 50), (2, "A", "a1", 2, 1, 400)])
+        self.assertEqual(similar.load(con, 1), {})          # nobody has 200 minutes yet, as in the first weeks of a season
         d = similar.totals(con, 1).set_index("player"); h1, h2, a1 = d.loc["h1"], d.loc["h2"], d.loc["a1"]
         self.assertEqual((h1.sec, h2.sec, h1.fed, h1.z4, h2.ast, h2.mates_fgm, h2.drb, h2.drb_chances), (80, 50, 1, 1, 1, 1, 1, 1)); self.assertEqual((a1.z0, a1.z2, a1.fga, h2.op_two, h1.op_two), (1, 1, 2, 1, 2))
     def test_few_chances_are_pulled_to_the_average(self):
         n = np.array([400] * 20 + [4]); d = pd.DataFrame({b: n for _, _, b in similar.TRAITS} | {a: (n * np.r_[np.linspace(.1, .5, 20), 1.0]) for _, a, _ in similar.TRAITS if a not in {b for _, _, b in similar.TRAITS}})
         z, rates = similar.style(d); self.assertEqual(rates.rim.idxmax(), 20); self.assertLess(z[20, 0], z[19, 0])
     def test_recap(self):
-        g = lambda h, a, x, y, p, **k: dict(h=h, a=a, hs=x, as_=y, p=p, pts=[1], end=2400, low=.3, swing=1, down=0) | k; team = lambda n, w, l, t6, **k: dict(n=n, w=float(w), l=float(l), t6=t6) | k
+        g = lambda h, a, x, y, p, **k: dict(h=h, a=a, hs=x, as_=y, p=p, pts=[1], end=2400, low=.3, swing=1, down=0) | k; team = lambda n, w, l, t6, **k: dict(n=n, w=float(w), l=float(l), aim=t6) | k
         r = dict(n=4, phase="RS", total=4, next=[], hot=[dict(n="Ann", t="A", pts=20, shots=8, v=9.5)], pm=[dict(n="Ann", t="A", plus_minus=21), dict(n="Bo", t="A", plus_minus=21)],
-            games=[g("A", "B", 90, 60, .7), g("C", "D", 80, 82, .72, down=15, end=2700), g("E", "F", 71, 70, .5, swing=9), dict(h="G", a="H", tip="")], odds=[team("A", 4, 0, .8, d6=.12), team("D", 1, 3, .1, d6=-.02)])
+            games=[g("A", "B", 90, 60, .7), g("C", "D", 80, 82, .72, down=15, end=2700), g("E", "F", 71, 70, .5, swing=9), dict(h="G", a="H", tip="")], odds=[team("A", 4, 0, .8, up=.12), team("D", 1, 3, .1, up=-.02)])
         text = recap.write(r, dict(odds=[team("A", 3, 0, .68), team("D", 0, 3, .12)]), [(str(i), "A", "B", 2, 1) for i in range(4)], True); all_ = " ".join(text)
         for want in ("Three of four games have been played so far. Home teams have won two.", "The biggest surprise was D beating C 82-80 after overtime, after trailing by 15: the forecast had given C a 72% chance.", "30 points, in A’s 90-60 win over B", "A have the best record, 4-0.",
             "A gained most, from 68% to 80%.", "20 points from eight shots", "with the same player on court, the joint-best plus-minus"): self.assertIn(want, all_)
@@ -130,6 +131,13 @@ class T(unittest.TestCase):
         self.assertEqual(look(game(True), set(), at("30T21:10"), at("31T00:30")), (False, 60)) # stats never came: leave it to the morning
         self.assertEqual(look(game(True), {1}, at("30T21:10"), at("31T06:01")), (True, 360))   # the daily update
         self.assertEqual(look([], set(), at("31T06:05"), at("31T06:20"))[0], False)
+    def test_clock_looks_at_both_competitions(self):
+        t = store.now(); done = (t - dt.timedelta(hours=2)).isoformat(); api = lambda url: dict(data=[dict(gameCode=7, utcDate=done, played="/U/" in url)]); fresh = json.dumps(dict(season=store.this_season(t), games=[], built=t.isoformat())).encode()
+        def site(url, timeout, there=True):
+            if not there and "eurocup" in url: raise urllib.error.HTTPError(url, 404, "", {}, None)
+            ok = mock.MagicMock(); ok.__enter__.return_value = io.BytesIO(fresh); return ok
+        for there, want in ((True, True), (False, False)):          # a finished EuroCup game starts an update, but not when the site has no EuroCup pages
+            with mock.patch.object(store, "fetch", side_effect=api), mock.patch("urllib.request.urlopen", side_effect=lambda u, timeout: site(u, timeout, there)): self.assertEqual(any(clock.check(c, t)[0] for c in store.FOLDER), want)
     def test_clock_survives_a_failed_look(self):
         with mock.patch.object(store, "fetch", side_effect=RuntimeError("down")), mock.patch.dict("os.environ", {"GITHUB_OUTPUT": ""}), mock.patch("sys.stdout", new_callable=io.StringIO) as out: clock.main()
         self.assertIn("Next look in 60 minutes", out.getvalue())
@@ -195,6 +203,20 @@ class T(unittest.TestCase):
         late = json.loads(json.dumps(saved)); late["picks"][0].update(made=(pd.Timestamp(late["picks"][0]["starts"]) + pd.Timedelta(hours=1)).isoformat(), players=[]); fantasy.restore(new, late); self.assertEqual(fantasy.export(new), saved)
         def gone(url): raise urllib.error.HTTPError(url, 500, "", {}, None)
         self.assertEqual(len(fantasy.refresh(new, 2030, gone)), 2); self.assertEqual(fantasy.export(new), saved)
+    def test_odds_inside_groups(self):
+        teams = list("ABCDEFGHIJ"); groups = {t: "XY"[i > 4] for i, t in enumerate(teams)}; model = analyse.rate([], teams, 3.0)
+        o = analyse.odds([], [dict(home=a, away=b) for a in teams for b in teams if a != b and groups[a] == groups[b]], teams, model, groups=groups)
+        for x in "XY": mine = [o[t] for t in teams if groups[t] == x]; self.assertAlmostEqual(sum(t["aim"] for t in mine), 4); self.assertAlmostEqual(sum(t["also"] for t in mine), 1)
+    def test_groups_are_kept_only_when_there_are_several(self):
+        for names, want in ((("A", "B"), 4), (("A", "A"), 0), ((None, None), 0)):
+            con = store.connect(":memory:", "U"); club = lambda c: dict(club=dict(code=c, abbreviatedName=c), score=1)
+            store.save_games(con, 2030, dict(data=[dict(gameCode=i, round=1, phaseType=dict(code="RS"), played=True, utcDate="", local=club(f"H{i}"), road=club(f"A{i}"), audience=0, group=n and dict(rawName=n)) for i, n in enumerate(names)]))
+            self.assertEqual(con.execute("select count(*) from groups").fetchone()[0], want)
+    def test_each_competition_asks_for_its_own_games(self):
+        f = Fake(); store.update(store.connect(":memory:", "U"), 2030, f); self.assertTrue(f.calls); self.assertTrue(all("/competitions/U/seasons/U2" in u or "seasoncode=U2030" in u for u in f.calls), f.calls)
+    def test_switch_goes_to_the_same_page(self):
+        nav = lambda *a: build.nav(*a, ("E", "U")); self.assertIn('href="eurocup/shots.html">EuroCup', nav("shots.html", "E")); self.assertIn('href="../shots.html">Euroleague', nav("shots.html", "U")); self.assertIn('href="eurocup/">EuroCup', nav("impact.html", "E"))
+        self.assertIn('href="../">Euroleague', nav("index.html", "U")); self.assertIn('href="../articles.html"', nav("index.html", "U")); self.assertIn('href="./"', nav("shots.html", "U")); self.assertNotIn("EuroCup", build.nav("shots.html"))
     def test_every_page_has_its_marks(self):
         for file, template in [(p[0], p[2]) for p in build.PAGES + build.ARTICLES + [build.LIST]]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
@@ -210,5 +232,5 @@ class T(unittest.TestCase):
         self.assertTrue((abs(x - s.x)[:5] <= 5).all() and (abs(y - s.y) <= 5).all()); self.assertEqual(x[5], 990)
     def test_odds_add_up(self):
         teams = [f"T{i}" for i in range(12)]; G = [dict(home=a, away=b, home_pts=80 + 11 - i, away_pts=80, game=i) for i, a in enumerate(teams) for b in teams if a != b]
-        m = analyse.rate(G, teams, 3.5); o = analyse.odds(G[:66], G[66:], teams, m); self.assertAlmostEqual(sum(v["t6"] for v in o.values()), 6); self.assertAlmostEqual(sum(v["xw"] for v in o.values()), len(G)); self.assertGreater(m[0][0], m[0][11])
+        m = analyse.rate(G, teams, 3.5); o = analyse.odds(G[:66], G[66:], teams, m); self.assertAlmostEqual(sum(v["aim"] for v in o.values()), 6); self.assertAlmostEqual(sum(v["xw"] for v in o.values()), len(G)); self.assertGreater(m[0][0], m[0][11])
 if __name__ == "__main__": unittest.main()

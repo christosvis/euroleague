@@ -1,8 +1,10 @@
-"""Local Euroleague database: download, parse, check. Calls the public API directly."""
+"""Local database of one competition: download, parse, check. Calls the public API directly."""
 import datetime as dt, gzip, json, re, sqlite3, time, urllib.error, urllib.request
 
 LIVE = "https://live.euroleague.net/api"
-API = "https://api-live.euroleague.net/v2/competitions/E/seasons"
+API = "https://api-live.euroleague.net/v2/competitions"
+CUPS = {"E": ("euroleague.db", "Euroleague"), "U": ("eurocup.db", "EuroCup")}       # competition code: (database file, name). One database each, so they can never mix
+FOLDER = {"E": "", "U": "eurocup/"}      # where each competition's pages go in the site
 PARTS = ("PlaybyPlay", "Points", "Boxscore")
 QUARTERS = ("FirstQuarter", "SecondQuarter", "ThirdQuarter", "ForthQuarter", "ExtraTime")
 GAP = 1.1            # seconds between requests: faster than this gets blocked
@@ -21,10 +23,15 @@ create table if not exists box(season int, game int, team text, player text, sta
   fga int, plus_minus int, primary key(season,game,player));
 create table if not exists players(player text primary key, name text);
 create table if not exists logos(team text primary key, url text, png blob);
+create table if not exists groups(season int, team text, grp text, primary key(season,team));
 """
 
-def connect(path):
-    con = sqlite3.connect(path); con.row_factory = sqlite3.Row; con.executescript(SCHEMA); return con
+class DB(sqlite3.Connection): cup = "E"
+
+def connect(path, cup="E"):
+    con = sqlite3.connect(path, factory=DB); con.cup = cup; con.row_factory = sqlite3.Row; con.executescript(SCHEMA); return con
+
+def api(cup, season, what): return f"{API}/{cup}/seasons/{cup}{season}/{what}"
 
 def now(): return dt.datetime.now(dt.timezone.utc)
 def when(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -48,15 +55,17 @@ def fetch(url, tries=5, read=json.loads):
     raise RuntimeError(f"gave up after {tries} tries: {url}")
 
 def save_games(con, season, data):
-    rows = []
+    rows, group = [], {}
     for g in data["data"]:
         h, a = g["local"], g["road"]
         if h["club"].get("isVirtual") or a["club"].get("isVirtual"): continue
+        if g["phaseType"]["code"] == "RS" and (g.get("group") or {}).get("rawName"): group.update({s["club"]["code"]: g["group"]["rawName"] for s in (h, a)})
         rows.append((season, g["gameCode"], g["round"], g["phaseType"]["code"], int(g["played"]), g["utcDate"], h["club"]["code"], a["club"]["code"],
-            h["club"]["abbreviatedName"], a["club"]["abbreviatedName"], h["score"], a["score"], g["audience"], int(bool(g.get("isNeutralVenue")))))
+            h["club"]["abbreviatedName"].strip(), a["club"]["abbreviatedName"].strip(), h["score"], a["score"], g["audience"], int(bool(g.get("isNeutralVenue")))))
     if not rows: raise RuntimeError(f"no games returned for season {season}")
     with con:
-        con.execute("delete from games where season=?", (season,))
+        con.execute("delete from games where season=?", (season,)); con.execute("delete from groups where season=?", (season,))
+        if len(set(group.values())) > 1: con.executemany("insert into groups values(?,?,?)", [(season, t, x) for t, x in group.items()])      # one group is no group
         con.executemany(f"insert into games values({','.join('?' * 14)})", rows)
 
 def tidy(name):
@@ -143,7 +152,7 @@ def save_logos(con, season, data, get, png):
     have = dict(con.execute("select team,url from logos")); want = links(g[s]["club"] for g in data["data"] for s in ("local", "road")); warn = []
     for y in range(season - 1, season - 4, -1):
         if {r[0] for r in con.execute("select home from games where season=?", (y,))} - have.keys() - want.keys():
-            try: want = links(c for c in get(f"{API}/E{y}/clubs")["data"] if c["code"] not in have) | want
+            try: want = links(c for c in get(api(con.cup, y, "clubs"))["data"] if c["code"] not in have) | want
             except (RuntimeError, urllib.error.HTTPError, KeyError) as e: warn.append(f"no club list for season {y}: {e}")
     for t, url in want.items():
         if not url or have.get(t) == url: continue
@@ -157,11 +166,11 @@ def save_logos(con, season, data, get, png):
 
 def update(con, season, get=fetch, png=lambda url: fetch(url, read=bytes)):
     """Fetch the schedule, then every finished game we lack. Returns (new, corrected, waiting, warnings)."""
-    data = get(f"{API}/E{season}/games?limit=1000"); save_games(con, season, data)
+    data = get(api(con.cup, season, "games?limit=1000")); save_games(con, season, data)
     new, fixed, waiting, warn = [], [], [], []
     for y in range(min(FIRST, season - 3), season):       # earlier results only, for the usual home advantage
         if con.execute("select 1 from games where season=?", (y,)).fetchone(): continue
-        try: save_games(con, y, get(f"{API}/E{y}/games?limit=1000"))
+        try: save_games(con, y, get(api(con.cup, y, "games?limit=1000")))
         except (RuntimeError, urllib.error.HTTPError) as e:
             if y >= season - 3: raise           # the forecasts need these
             warn.append(f"no results for season {y}, trying again next time: {e}")
@@ -170,7 +179,7 @@ def update(con, season, get=fetch, png=lambda url: fetch(url, read=bytes)):
         settled = when(g["tip"]) + dt.timedelta(hours=SETTLE); c = g["game"]
         if c in have and not (have[c] < settled <= now()): continue
         label = f"{g['home_name']} {g['home_pts']}-{g['away_pts']} {g['away_name']}"
-        try: parts = {p: get(f"{LIVE}/{p}?gamecode={c}&seasoncode=E{season}") for p in PARTS}
+        try: parts = {p: get(f"{LIVE}/{p}?gamecode={c}&seasoncode={con.cup}{season}") for p in PARTS}
         except (RuntimeError, urllib.error.HTTPError) as e: waiting.append(f"{label}: {e}"); continue
         if any(not parts[p] for p in PARTS) or parts["PlaybyPlay"].get("Live") or parts["Boxscore"].get("Live"): waiting.append(f"{label}: stats not final yet"); continue
         bad = load_game(con, g, parts); (fixed if c in have else new).append(label); print("  " + label, flush=True)

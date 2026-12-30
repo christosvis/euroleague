@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Euroleague scouting sheets</title>
-<meta name="description" content="A one-page scouting sheet for every Euroleague team: how it plays, where it shoots from, who matters and who finishes close games. Updated after every round.">
+<html lang="en"><head><meta charset="utf-8"><title>{{CUP}} scouting sheets</title>
+<meta name="description" content="A one-page scouting sheet for every {{CUP}} team: how it plays, where it shoots from, who matters and who finishes close games. Updated after every round.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
 <style>
@@ -84,7 +84,7 @@ return`<article class="sheet pair"><header class="head"><div><h1>${logo(ids[0])}
 const index=()=>`<article class="sheet index"><header class="head"><h1>Scouting sheets</h1><p>One page per team, ready to print. Choose a next game to compare the two teams.</p></header><table><tr><th class="r" aria-label="Position">#</th><th>Team</th><th class="r">Record</th><th class="r">Points difference per 100 possessions</th><th>Next game</th></tr>${[...T].sort((a,b)=>D.sheets[a[0]].net_rank-D.sheets[b[0]].net_rank).map(([t])=>{const d=D.sheets[t],n=d.next;return`<tr><td class="r mut">${d.net_rank}</td><td>${link(t)}</td><td class="r">${d.w}–${d.l}</td><td class="r">${sgn(d.net,1)}</td><td>${n?`${day(n.tip)} ${versus(...(n.home?[t,n.vs]:[n.vs,t]),`<span class="gap">${n.home?'v':'at'} ${logo(n.vs)}${esc(name[n.vs])}</span>`)}`:'–'}</td></tr>`}).join('')}</table></article>`;
 const opts=T.map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join('');$('team').innerHTML='<option value="">All teams</option>'+opts;$('other').innerHTML='<option value="">Nobody</option>'+opts;
 const find=x=>x?T.findIndex(t=>t[0]===x.toUpperCase()):-1,go=()=>{const a=$('team').value,b=$('other').value;location.hash=a?'team-'+a+(b&&b!==a?'-vs-'+b:''):'all'};
-const route=()=>{const m=/^#team-([a-z0-9]+)(?:-vs-([a-z0-9]+))?$/i.exec(location.hash)||[],i=find(m[1]),j=i<0||find(m[2])===i?-1:find(m[2]);$('other').value=j<0?'':T[j][0];$('other').disabled=i<0;for(const o of $('other').options)o.disabled=i>=0&&o.value===T[i][0];$('team').value=i<0?'':T[i][0];$('print').hidden=i<0;$('main').innerHTML=i<0?index():j<0?sheet(i):duel(i,j);document.title=i<0?'Euroleague scouting sheets':j<0?T[i][1]+' scouting sheet':`${T[i][1]} v ${T[j][1]}`;scrollTo(0,0)};
+const route=()=>{const m=/^#team-([a-z0-9]+)(?:-vs-([a-z0-9]+))?$/i.exec(location.hash)||[],i=find(m[1]),j=i<0||find(m[2])===i?-1:find(m[2]);$('other').value=j<0?'':T[j][0];$('other').disabled=i<0;for(const o of $('other').options)o.disabled=i>=0&&o.value===T[i][0];$('team').value=i<0?'':T[i][0];$('print').hidden=i<0;$('main').innerHTML=i<0?index():j<0?sheet(i):duel(i,j);document.title=i<0?'{{CUP}} scouting sheets':j<0?T[i][1]+' scouting sheet':`${T[i][1]} v ${T[j][1]}`;scrollTo(0,0)};
 $('team').addEventListener('change',go);$('other').addEventListener('change',go);$('print').addEventListener('click',()=>print());addEventListener('hashchange',route);route();
 }
 </script></body></html>

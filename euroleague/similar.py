@@ -36,7 +36,7 @@ def totals(con, season, keep=lambda game: True):
     on = collections.defaultdict(collections.Counter)
     for ps, c in team.items():
         for p in ps: on[p].update(c)
-    d = pd.DataFrame({p: {**own[p], **on[p]} for p in on}).T.fillna(0)
+    d = pd.DataFrame({p: {**own[p], **on[p]} for p in sorted(on)}).T.fillna(0)
     for k in set(sum(OWN.values(), [])) | {"two", "fed"}:
         for c in ((k, "on_" + k, "op_" + k) if k != "fed" else (k,)):
             if c not in d: d[c] = 0
@@ -62,7 +62,8 @@ def load(con, test):
     """Every season with play-by-play up to this one: players over the minutes line, scored against their own season."""
     out = {}
     for (s,) in con.execute("select distinct season from events where season<=? order by 1", (test,)).fetchall():
-        d = totals(con, s); d = d[d["min"] >= LEAST].reset_index(drop=True); z, r = style(d); out[s] = (d, z, r)
+        d = totals(con, s); d = d[d["min"] >= LEAST].reset_index(drop=True)
+        if len(d) > 1: out[s] = (d, *style(d))          # nobody has enough minutes in the first weeks of a season
     return out
 
 def pairs(S, a, b):

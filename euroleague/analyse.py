@@ -32,7 +32,12 @@ def win_prob(w, cov, sd, ix, g):
     x = np.zeros(len(w)); x[ix[g["home"]]] = 1; x[ix[g["away"]]] = -1; x[-1] = 1
     return float(norm.cdf(x @ w / np.sqrt(sd ** 2 + x @ cov @ x)))
 
-def odds(played, left, teams, model, seed=0):
+def aims(groups):
+    """The two finishing places worth showing: [(places, name)], the main one first. With groups, places count inside the group."""
+    return [(4, "top four"), (1, "first")] if groups else [(6, "top six"), (10, "top ten")]
+
+def odds(played, left, teams, model, seed=0, groups={}):
+    """Chances for the two aims, from playing the rest of the regular season many times. groups is {team: group}, or empty for one table."""
     w, cov, sd = model; rng = np.random.default_rng(seed); k = len(teams); ix = {t: i for i, t in enumerate(teams)}
     W = np.zeros((SIMS, k)); M = np.zeros((SIMS, k)); now = {t: [0, 0, 0] for t in teams}
     for g in played:
@@ -43,8 +48,9 @@ def odds(played, left, teams, model, seed=0):
     for g in left:
         h, a = ix[g["home"]], ix[g["away"]]; d = draw[:, h] - draw[:, a] + draw[:, k] + rng.normal(0, sd, SIMS)
         W[:, h] += d > 0; W[:, a] += d <= 0; M[:, h] += d; M[:, a] -= d
-    place = (-(W * 1e5 + M)).argsort(1).argsort(1) + 1
-    return {t: dict(w=now[t][0], l=now[t][1], xw=W[:, ix[t]].mean(), t6=(place[:, ix[t]] <= 6).mean(), t10=(place[:, ix[t]] <= 10).mean()) for t in teams}
+    score = W * 1e5 + M; place = np.zeros(score.shape, int); (a, _), (b, _) = aims(groups)
+    for x in sorted(set(groups.values())) or [None]: mine = [ix[t] for t in teams if groups.get(t) == x]; place[:, mine] = (-score[:, mine]).argsort(1).argsort(1) + 1
+    return {t: dict(w=now[t][0], l=now[t][1], xw=W[:, ix[t]].mean(), aim=(place[:, ix[t]] <= a).mean(), also=(place[:, ix[t]] <= b).mean()) for t in teams}
 
 # ---------- play-by-play with a score that can be trusted ----------
 POINTS = {"2FGM": 2, "3FGM": 3, "FTM": 1}
@@ -161,6 +167,7 @@ def report(con, season):
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
     rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
+    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups)]
     rounds, prev, record, probs, scored = [], None, [], {}, set()
     numbers = sorted({g["round"] for g in done})
     for n in numbers:
@@ -171,8 +178,8 @@ def report(con, season):
             if g["game"] in probs and g["game"] not in scored:
                 scored.add(g["game"]); won = g["home_pts"] > g["away_pts"]; record.append(((probs[g["game"]] > .5) == won, won, probs[g["game"]]))
         mine = [g for g in games if g["round"] == n]; model = rate(upto, teams, home0)
-        o = odds([g for g in upto if rs(g)], [g for g in games if rs(g) and g["game"] not in past], teams, model)
-        table = [dict(n=name[t], **{k: round(float(v), 3) for k, v in o[t].items()}, **({"d6": round(float(o[t]["t6"] - prev[t]["t6"]), 3)} if prev else {})) for t in sorted(teams, key=lambda t: (-o[t]["xw"], t))]
+        o = odds([g for g in upto if rs(g)], [g for g in games if rs(g) and g["game"] not in past], teams, model, groups=groups)
+        table = [dict(n=name[t], **{k: round(float(v), 3) for k, v in o[t].items()}, **({"up": round(float(o[t]["aim"] - prev[t]["aim"]), 3)} if prev else {}), **({"g": groups[t]} if groups else {})) for t in sorted(teams, key=lambda t: (groups.get(t, ""), -o[t]["xw"], t))]
         res = []
         for g in mine:
             r = dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"])
@@ -192,8 +199,8 @@ def report(con, season):
             shot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_all, max(20, 6 * n), 8)],
             onoff=[label(r, "min", "on", "off", "v") for r in on_off(c_all, tgames[tgames.game.isin(past)], n, 8)],
             rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record))))
-        rounds[-1]["recap"] = recap.write(rounds[-1], rounds[-2] if len(rounds) > 1 else None, [(g["tip"], name[g["home"]], name[g["away"]], g["home_pts"], g["away_pts"]) for g in upto], n == numbers[-1])
+        rounds[-1]["recap"] = recap.write(rounds[-1], rounds[-2] if len(rounds) > 1 else None, [(g["tip"], name[g["home"]], name[g["away"]], g["home_pts"], g["away_pts"]) for g in upto], n == numbers[-1], goals[0])
         prev = o
     ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)
     if len(ps): print(f"Forecasts this season: {sum(r[0] for r in record)} of {len(ps)} winners picked, error {np.mean((ps - ys) ** 2):.3f} (a coin flip is 0.250)")
-    return dict(season=season, rounds=rounds)
+    return dict(season=season, rounds=rounds, goals=goals)

@@ -98,7 +98,9 @@ Steals are the least steady trait (correlation 0.53 between seasons) and count l
 
 - The shot model and the in-game model are fitted on the whole season so far, so past rounds are described with slightly better models than existed then. Forecasts and season odds do not do this.
 - Five-man lineups are not ranked. After 19 rounds only one five had played 60 minutes together.
-- Season odds assume the 2025-26 format: six teams go to the playoffs and places seven to ten enter the play-in.
+- Euroleague season odds assume the 2025-26 format: six teams go to the playoffs and places seven to ten enter the play-in.
+- EuroCup season odds use the [2026-27 format](https://www.eurohoops.net/en/eurocup/1989369/eurocup-draw-sets-the-2026-27-regular-season-groups/): four groups of eight, and the top four of each go on. Places count inside the group.
+- EuroCup groups do not play each other in the regular season, so team ratings and rankings cannot say which group is stronger. This matters for scouting ranks, comparisons of teams from different groups, and the first playoff forecasts.
 
 ## Clutch shooting, timeouts and the mid-range
 

@@ -48,7 +48,7 @@ def results(r, say):
     if called: out.append(f"The forecast picked {num(sum(map(right, called)))} of {num(len(called))} winners.")
     return " ".join(out)
 
-def season(r, before, run, say):
+def season(r, before, run, say, goal):
     if r["phase"] != "RS": return ""
     out = []; o = r["odds"]; here = {t for g in r["games"] if "hs" in g for t in (g["h"], g["a"])}; share = lambda t: t["w"] / max(t["w"] + t["l"], 1)
     if r["n"] >= 3:
@@ -59,12 +59,12 @@ def season(r, before, run, say):
         k = {t: v * sign for t, v in run.items() if t in here and v * sign >= least and (sign < 0 or t in beaten)}
         if k: m = max(k.values()); streak.append(f"{both(sorted(t for t in k if k[t] == m))} have {word} {num(m)} in a row")
     if streak: out.append(" and ".join(streak) + ".")
-    was = {t["n"]: t["t6"] for t in before["odds"]} if before else {}; move = [t for t in o if "d6" in t and t["n"] in was]
+    was = {t["n"]: t["aim"] for t in before["odds"]} if before else {}; move = [t for t in o if "up" in t and t["n"] in was]
     if move:
-        up, down = max(move, key=lambda t: t["d6"]), min(move, key=lambda t: t["d6"]); a, b = whole(up["d6"]) >= 5, whole(-down["d6"]) >= 5; step = lambda t: f"from {pct(was[t['n']])} to {pct(t['t6'])}"
-        if a and b: out.append(say(f"In the race for the top six, {up['n']} gained most, {step(up)}, and {down['n']} lost most, {step(down)}.", f"{up['n']} helped their top-six chances most, going {step(up)}. {down['n']} hurt theirs most, dropping {step(down)}."))
-        elif a: out.append(f"In the race for the top six, {up['n']} gained most, {step(up)}.")
-        elif b: out.append(f"In the race for the top six, {down['n']} lost most, {step(down)}.")
+        up, down = max(move, key=lambda t: t["up"]), min(move, key=lambda t: t["up"]); a, b = whole(up["up"]) >= 5, whole(-down["up"]) >= 5; step = lambda t: f"from {pct(was[t['n']])} to {pct(t['aim'])}"
+        if a and b: out.append(say(f"In the race for the {goal}, {up['n']} gained most, {step(up)}, and {down['n']} lost most, {step(down)}.", f"{up['n']} helped their {goal.replace(' ', '-')} chances most, going {step(up)}. {down['n']} hurt theirs most, dropping {step(down)}."))
+        elif a: out.append(f"In the race for the {goal}, {up['n']} gained most, {step(up)}.")
+        elif b: out.append(f"In the race for the {goal}, {down['n']} lost most, {step(down)}.")
     return " ".join(out)
 
 def players(r, say):
@@ -80,8 +80,8 @@ def ahead(r):
     out = f"Of the next games, {g['h']} against {g['a']} looks closest, at {pct(g['p'])} to {100 - whole(g['p'])}%."
     return out + (f" {f} are the clearest favourites, with {odd(max(s['p'], 1 - s['p']))} against {u}." if s is not g else "")
 
-def write(r, before, played, last):
-    """Paragraphs for one round. r and before are this round and the last as the page gets them; played is every game known by then; last says whether this is the latest round."""
+def write(r, before, played, last, goal="top six"):
+    """Paragraphs for one round. r and before are this round and the last as the page gets them; played is every game known by then; last says whether this is the latest round; goal names the places teams are racing for."""
     if not any("hs" in g for g in r["games"]): return []
     say = lambda *ways: ways[r["n"] % len(ways)]                                 # so that rounds do not all read the same
-    return [p for p in (results(r, say), season(r, before, runs(played), say), players(r, say), ahead(r) if last else "") if p]
+    return [p for p in (results(r, say), season(r, before, runs(played), say, goal), players(r, say), ahead(r) if last else "") if p]
