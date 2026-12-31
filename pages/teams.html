@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{{CUP}} teams</title>
+<meta name="description" content="Every {{CUP}} team: place, record, season odds and form, with a page for each.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#161616,#f1f1f1);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dcdcdc,#383838);--org:light-dark(#ff7a2f,#b8480f);--onorg:light-dark(#1a0d04,#fff);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--soft:light-dark(#f4f4f4,#1e1e1e);--few:light-dark(#d9d9d9,#3d3d3d);
+--p0:light-dark(#cce3fd,#0e3d7e);--p1:light-dark(#9dc8f7,#1757ac);--p2:light-dark(#519ced,#2370cd);--p3:light-dark(#2370cd,#519ced);--p4:light-dark(#0e3d7e,#b6d5f8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+nav{display:flex;flex-wrap:wrap;gap:0 24px;padding:0 max(16px,calc((100vw - 1200px)/2));font-size:15px}nav a{color:inherit;min-height:44px;display:flex;align-items:center;text-decoration:none}nav a:hover{text-decoration:underline}nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--org)}
+h1,h2{font-stretch:112%;line-height:1.08;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(30px,4vw,48px)}h2{font-size:clamp(22px,2.4vw,28px)}p{margin:0;max-width:68ch}.mut{color:var(--mut)}.sm{font-size:14px}a{color:inherit;text-underline-offset:3px}
+.hero{background:var(--org);color:var(--onorg);padding:24px max(16px,calc((100vw - 1200px)/2)) 28px}:focus-visible{outline:3px solid var(--c1);outline-offset:2px}[hidden]{display:none!important}
+footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--soft);font-size:14px;color:var(--mut)}footer p+p{margin-top:8px}
+.hero p{margin:10px 0 18px}main{padding:28px max(16px,calc((100vw - 1200px)/2)) 56px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:right;font-weight:600;color:var(--mut);font-size:14px;vertical-align:bottom}td,th{padding:9px 0 9px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:nth-child(2),th:nth-child(2){text-align:left}td:first-child,th:first-child{padding-left:0;width:26px}.gr th{padding-top:26px;font-size:17px;font-weight:700;color:var(--ink);text-align:left}td .to{display:inline-block;padding:4px 0;font-weight:600}.dots{display:inline-flex;gap:3px}.dots i{width:18px;height:20px;border-radius:3px;font:700 12px/20px Archivo,Arial,sans-serif;text-align:center;background:var(--c1);color:light-dark(#fff,#0b0b0b)}.dots i.l{background:none;box-shadow:inset 0 0 0 1.5px var(--mut);color:var(--ink)}#tip{display:none}@media(max-width:700px){.x{display:none}}
+</style></head><body><div id="tip" role="status"></div>
+<!--NAV-->
+<header class="hero"><h1>{{CUP}} teams</h1><p id="say"></p><div id="seek"></div></header><main><div class="scroll" tabindex="0" role="region" aria-label="Teams"><table id="t"></table></div></main>
+<footer><p>Places follow the official tie-breaks. Difference is points per 100 possessions, all games. Chances come from playing the rest of the regular season 10,000 times.</p><p id="built"></p></footer>
+<script src="players.js"></script><script>
+{
+/*LOGO*/
+const D=/*DATA*/null,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sgn=v=>{const r=Math.abs(v).toFixed(1);return(+r===0?'':v>0?'+':'−')+r},sure=v=>v==null?'–':v>=1?'100%':v>.995?'>99%':v<=0?'0%':v<.005?'<1%':Math.round(v*100)+'%',cap=s=>s[0].toUpperCase()+s.slice(1),name=Object.fromEntries(D.rows.map(r=>[r[0],r[1]]));
+$('say').textContent=`${D.rows.length} teams through ${D.through}. Each has a page with its results, squad, shots, lineups and season odds.`;
+$('t').innerHTML=`<tr><th aria-label="Place">#</th><th>Team</th><th>Record</th><th>Difference</th><th>Last five</th>${D.over?'':D.goals.map((g,i)=>`<th${i?' class="x"':''}>${cap(g)}</th>`).join('')}<th class="x">Next game</th></tr>`+D.rows.map(([id,n,g,place,log,net,a,b,next],i)=>{const w=log.filter(s=>s[0]>s[1]).length,head=g&&(!i||D.rows[i-1][2]!==g);return`${head?`<tr class="gr"><th colspan="8" scope="rowgroup">Group ${esc(g)}</th></tr>`:''}<tr id="team-${id}"><td class="mut">${place}</td><td><a class="to" href="team-${id}.html">${logo(id)}${esc(n)}</a></td><td>${w}–${log.length-w}</td><td>${sgn(net)}</td><td><span class="dots" role="img" aria-label="${log.slice(-5).map(s=>s[0]>s[1]?'won':'lost').join(', ')}">${log.slice(-5).map(s=>s[0]>s[1]?'<i>W</i>':'<i class="l">L</i>').join('')}</span></td>${D.over?'':`<td><b>${sure(a)}</b></td><td class="x">${sure(b)}</td>`}<td class="x">${next?`${next[1]?'v':'at'} ${esc(name[next[0]]||next[0])}${next[2]==null?'':`, ${next[2]}%`}`:'–'}</td></tr>`}).join('');
+$('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})}.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague’s public API. Unofficial page.`;
+/*FIND*/
+}
+</script></body></html>

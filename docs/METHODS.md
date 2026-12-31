@@ -84,6 +84,23 @@ Repeat it with `uv run python -m euroleague.adjust`.
 - **The requests** to each company are tested against stand-ins that answer in its format (`tests/ai.js`). On 31 December 2026 the page also reached all eight with a made-up key and showed each refusal. See item 9 in [PLAN.md](PLAN.md#9-ask-the-data-assistant).
 - Six of the 50 questions cannot be answered from the data, and the right answer is to say so.
 
+## Player pages
+
+Nothing new is estimated. Shots, lineups, similar players, predictions and win chances are the numbers of those pages.
+
+- **Places** ("3rd in the Euroleague") are for averages per game, among players in at least half of their club's games. Equal averages share a place. Only the first 20 are shown.
+- **Has not played in the last games** counts the club's games since the player's last minute. The data does not say why.
+- **Checked on 31 December 2026:** games, points and made shots of all 807 pages agree with the box scores, shot totals with the shot map, and predictions and win chances with their pages. `uv run python -m euroleague.players` compares every loaded season with the box scores.
+
+## Team pages
+
+Nothing new is estimated. Odds, chances, rates, shots and lineups are the numbers of the matchday, scouting, shot map and lineup pages.
+
+- **Place** is the table today, by the [official rules](#ties-and-playoffs), from regular-season games. The matchday page lists teams by projected wins instead, so the two orders can differ. With equal wins, the team with fewer losses is ahead.
+- **Record** counts all games, playoffs too.
+- **Most used fives** leave out moments when the feed has more or fewer than five players on court. The lineup page counts six as every five in it, so its minutes can be a little higher.
+- **Checked on 31 December 2026** for all 52 clubs: records, odds, chances, rates, squad averages and shot counts agree with their pages. So do 673 of 676 pairs and fives; the other three are fives with six players in the feed.
+
 ## Corrections
 
 - **29 December 2026, points above expected.** The model first used the feed's fast-break and second-chance flags. Those are only set on made shots, so the model partly knew the result. Season totals were wrong by up to about 19 points for a player. The flags are no longer used, and a test guards against it.

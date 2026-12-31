@@ -19,6 +19,8 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 10 | Shot map posters | Print | Done |
 | 11 | EuroCup | Pages | Done |
 | 12 | Fantasy picks | Page | Done |
+| 13 | Player pages and search | Pages | Done |
+| 14 | Team pages | Pages | Done |
 | Q1 to Q9 | Questions worth asking | Articles | All done |
 
 ## 0. Matchday page
@@ -157,6 +159,25 @@ Left for later:
 - **Captain, bench and coach.** Confirm the scoring rules in the official game first.
 
 ---
+
+## 13. Player pages and search
+
+One file per player and competition, such as https://christosvis.github.io/euroleague/player-P003469.html, and a list of all players. Reached from the search box on the matchday page, and from shot maps, similar players and fantasy picks.
+
+- **Data:** `euroleague/players.py` joins the reports of the other pages, so a number is the same everywhere. Each file holds only its own player.
+- **Search:** `pages/find.js` reads `players.js`, which lists the players of both competitions. Accents do not matter.
+- `player-*.html` files are deleted and written again at every build. A player has a page only while they have played this season, so links to someone can stop working when a new season starts.
+- [x] Links from the names on the matchday, lineup, scouting and fantasy pages.
+
+## 14. Team pages
+
+One file per club, such as https://christosvis.github.io/euroleague/team-OLY.html, and a list of all clubs in `teams.html`. Reached from the search box and from club names on most pages; not in the menu.
+
+- **Data:** `euroleague/teams.py` joins the reports of the matchday, scouting, shot map and lineup pages. Only the place in the table is worked out there, with `table.final`.
+- `team-*.html` files are deleted and written again at every build, for the clubs with a stored game this season.
+- During the playoffs the page keeps the regular-season odds and lists the knockout games. The chances to go further are on the matchday page only.
+- [ ] Look at a club that is in the playoffs, from February 2027 (EuroCup).
+- [ ] Names on the live page, in Beat the model and in articles are not links yet.
 
 ## Questions worth asking
 
