@@ -55,8 +55,9 @@ const now=s=>s.s==='final'||s.s==='end'?+(s.h>s.a):chance(s.h-s.a,s.t),pc=p=>p<=
 // ---------- which games ----------
 // An evening is a run of games less than eight hours apart. Show it until 14 hours after its last tip-off, then the next one.
 const evening=()=>{const n=Date.now();let e=[];for(const g of D.games){if(e.length&&g.t-e.at(-1).t>8*60*MIN){if(n<e.at(-1).t+14*60*MIN)return e;e=[]}e.push(g)}return e.length&&n<e.at(-1).t+14*60*MIN?e:[]};
+// Which game to open. Games not asked about yet are judged by the clock, on for two and a half hours, so the right one is nearly always asked for first.
 let E=[],sel=null,mine=false,side=0,trouble=0;
-const choose=()=>{E=evening();const m=/^#game-(\d+)$/.exec(location.hash),w=m&&E.find(g=>g.id===+m[1]);if(w){mine=true;sel=w;return}if(mine&&E.includes(sel))return;mine=false;const by=f=>E.filter(g=>f(state(g)));sel=by(live)[0]||(by(s=>s.s==='before').some(g=>g.t-Date.now()<20*MIN)?by(s=>s.s==='before')[0]:null)||by(s=>s.s==='final').at(-1)||E[0]||null};
+const choose=()=>{E=evening();const m=/^#game-(\d+)$/.exec(location.hash),w=m&&E.find(g=>g.id===+m[1]);if(w){mine=true;sel=w;return}if(mine&&E.includes(sel))return;mine=false;const n=Date.now(),by=f=>E.filter(g=>f(g.d.Header||g.asked||n<g.t?state(g):{s:n<g.t+150*MIN?'play':'final'}));sel=by(live)[0]||(by(s=>s.s==='before').some(g=>g.t-Date.now()<20*MIN)?by(s=>s.s==='before')[0]:null)||by(s=>s.s==='final').at(-1)||E[0]||null};
 // ---------- drawing ----------
 const name=(id,raw)=>D.names[id]||String(raw||'').split(', ').reverse().join(' ').toLowerCase().replace(/(^|[ '-])\p{L}/gu,c=>c.toUpperCase());
 const when=t=>new Date(t).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
