@@ -167,6 +167,17 @@ How the page keeps an honest record:
 - Only players at the club now can be picked for the next round. Positions come from the API, and past rounds use today's positions.
 - "Best possible" is the ten with the highest PIR by position. It shows how much luck there is, and no method would come close.
 
+## Beat the model
+
+Behind the [picks page](https://christosvis.github.io/euroleague/beat.html). The model's picks are the game forecasts on the matchday page, as whole percentages.
+
+- **Points:** 25 minus 100 times the square of the chance not given to the winner, rounded. With 60, 75 or 90% that is +9, +19 or +24 when right and −11, −31 or −56 when wrong. A 50% pick scores 0. This is the error used elsewhere here, turned round so that more is better. Nobody gains on average by claiming to be surer than they are.
+- **The model so far in 2026-27:** 113 of 190 Euroleague winners for 354 points, 1.9 a game. In the EuroCup 129 of 176 for 791 points, 4.5 a game.
+- **Fair comparison:** each player is set against the model on the same games, those the player picked.
+- **When the model's pick is fixed:** a forecast uses results up to the end of the round before. Once a round starts, its forecasts stay as they are, also for games on later evenings. A postponed game keeps getting new forecasts until its new date. Checked on 31 December 2026: none of the forecasts for round 20 of the Euroleague or round 12 of the EuroCup changed between the first evening and the end of the round.
+- **They are worked out again at every build,** not saved. A change to the rating model would change past points a little.
+- **Trust:** picks lock by the visitor's own clock, so a determined cheat can win. A friend's picks that arrive before a game starts cannot be changed by a later link. Those that arrive after it are marked with a star.
+
 ## Home court
 
 Behind the [home court article](https://christosvis.github.io/euroleague/home-court.html), in `euroleague/homecourt.py`. It covers every game before the playoffs since 2006-07. "Usual" pools all past seasons except 2020-21, when most games had no fans: 63.2% home wins.

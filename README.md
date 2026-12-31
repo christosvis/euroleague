@@ -25,6 +25,8 @@ The [live page](https://christosvis.github.io/euroleague/live.html) follows game
 
 The [fantasy page](https://christosvis.github.io/euroleague/fantasy.html) picks ten players for the next round, and keeps an open record of how earlier picks did.
 
+On [Beat the model](https://christosvis.github.io/euroleague/beat.html) you pick the winners of each round against our forecast. Your picks stay in your browser.
+
 The [EuroCup](https://christosvis.github.io/euroleague/eurocup/) has the same pages, apart from the articles. A switch in the menu moves between the two.
 
 [docs/PLAN.md](docs/PLAN.md) lists what gets built next.

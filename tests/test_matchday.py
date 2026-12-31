@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, live, moving, playoffs, recap, scouting, shotmaps, similar, store, table, wintest
+from euroleague import analyse, articles, beat, build, clock, fantasy, homecourt, lineups, live, moving, playoffs, recap, scouting, shotmaps, similar, store, table, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -186,6 +186,11 @@ class T(unittest.TestCase):
                 n += 1; tip = (t0 + pd.Timedelta(days=7 * r)).isoformat(); con.execute("insert into games values(2030,?,?,'RS',?,?,?,?,?,?,80,75,0,0)", (n, r, int(r < 9), tip, a, b, a, b))
                 if r < 9: con.execute("insert into raw values(2030,?,'Boxscore',?,?)", (n, tip, gzip.compress(json.dumps(dict(Stats=[dict(PlayersStats=[dict(Player_ID=f"P{t}{i}", Team=t, Minutes="20:00" if i else "DNP" if r == 7 else "25:00", Valuation=int(rng.integers(0, 25)) + (bump if r == 8 else 0), IsStarter=1) for i in range(7)]) for t in (a, b)])).encode())))
         con.executemany("insert into roster values(2030,?,?,?,1)", [(f"P{t}{i}", t, ("Guard", "Guard", "Guard", "Forward", "Forward", "Forward", "Center")[i]) for t in "ABCD" for i in range(7)]); return con, t0 + pd.Timedelta(days=61)
+    def test_games_to_pick(self):
+        con, _ = self.league(); d = beat.report(con, 2030, {15: .504, 16: .5, 17: .7349, 99: .9}); last = {g["id"]: g for g in d["games"]}
+        self.assertEqual((d["code"], sorted(last), d["names"]), ("E2030", [15, 16, 17], {8: "Round 8", 9: "Round 9"}))
+        self.assertEqual((last[15]["s"], last[15]["p"], last[17]["p"]), ([80, 75], 50.4, 73.5)); self.assertNotIn("s", last[17])          # 50.4 still says which team was picked
+        self.assertEqual(beat.report(con, 2030, {})["games"], [])
     def test_fantasy_picks_and_totals(self):
         con, t = self.league(); d = fantasy.report(con, 2030, t); self.assertEqual(d["next"]["n"], 9); self.assertEqual([r["n"] for r in d["rounds"]], [6, 7, 8])
         for r in d["rounds"]:

@@ -203,6 +203,7 @@ def report(con, season):
             res.append(r)
         upcoming = [g for g in games if not (g["game"] in past) and g["round"] <= n + 1]
         for g in upcoming:
+            if g["game"] in probs and g["round"] <= n and when(g["tip"]).isoformat() <= cut: continue          # its round has started: the forecast made before the round stands
             if g["home"] in ix and g["away"] in ix: probs[g["game"]] = round(win_prob(*model, ix, g), 3)
         nxt = [dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"], p=probs[g["game"]]) for g in upcoming if not g["played"] and g["game"] in probs]
         s_n, s_all, c_all = sh[sh["round"] == n], sh[sh.game.isin(past)], oc[oc.game.isin(past)]; b = box[box["round"] == n].sort_values(["plus_minus", "seconds"], ascending=False).head(5)
@@ -221,4 +222,4 @@ def report(con, season):
         prev = o
     ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)
     if len(ps): print(f"Forecasts this season: {sum(r[0] for r in record)} of {len(ps)} winners picked, error {np.mean((ps - ys) ** 2):.3f} (a coin flip is 0.250)")
-    return dict(season=season, rounds=rounds, goals=goals)
+    return dict(season=season, rounds=rounds, goals=goals, forecast=probs)
