@@ -32,6 +32,7 @@ def results(r, say):
     done = [g for g in r["games"] if "hs" in g]; n, total = len(done), r["total"]; home = sum(g["hs"] > g["as_"] for g in done); out = []
     if r["phase"] == "FF" or r["phase"] != "RS" and total < 2: pass      # nobody is at home, or there is one game and the rest says it all
     elif n < total: out.append(f"{cap(num(n))} of {num(total)} games {'has' if n == 1 else 'have'} been played so far. Home teams have won {num(home)}.")
+    elif n == 2 and not home: out.append("Home teams won neither game.")
     elif home == n: out.append(f"The home side won {'both' if n == 2 else 'all ' + num(n)} games.")
     else: out.append(say(f"Home teams won {num(home)} of the {num(n)} games.", f"The home side won {num(home)} of the {num(n)} games."))
     told = [headline(done)]; new = lambda g: not any(g is t for t in told); margin = lambda g: abs(g["hs"] - g["as_"])
@@ -100,7 +101,7 @@ def knockout(r):
 
 def players(r, say):
     out = []; h = r["hot"][0] if r["hot"] else None; p = r["pm"][0] if r["pm"] and r["pm"][0]["plus_minus"] > 0 else None
-    if h and h["v"] > 0: out.append(say(f"{h['n']} of {h['t']} had the hottest hand: {h['pts']} points from {num(h['shots'])} shots, not counting free throws.", f"The best shooting came from {h['n']} of {h['t']}, with {h['pts']} points from {num(h['shots'])} shots before free throws.") + f" That is {h['v']:.1f} more than an average player gets from the same shots.")
+    if h and h["v"] >= 1: out.append(say(f"{h['n']} of {h['t']} had the hottest hand: {h['pts']} points from {num(h['shots'])} shots, not counting free throws.", f"The best shooting came from {h['n']} of {h['t']}, with {h['pts']} points from {num(h['shots'])} shots before free throws.") + f" That is {h['v']:.1f} more than an average player gets from the same shots.")
     best = "joint-best" if p and sum(q["plus_minus"] == p["plus_minus"] for q in r["pm"]) > 1 else "best"
     if p: out.append(f"{p['t']} outscored their opponents by {p['plus_minus']} with {'the same player' if h and h['n'] == p['n'] and h['t'] == p['t'] else p['n']} on court, the {best} plus-minus of the round.")
     return " ".join(out)
