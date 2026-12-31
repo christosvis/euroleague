@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, posters, articles, beat, build, clock, fantasy, homecourt, lineups, live, moving, players, playoffs, recap, scouting, shotmaps, similar, store, table, wintest
+from euroleague import analyse, posters, articles, beat, build, clock, fantasy, homecourt, lineups, live, moving, players, playoffs, recap, scouting, shotmaps, similar, store, table, teams, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -259,6 +259,16 @@ class T(unittest.TestCase):
     def test_similar_players_listed_once(self):
         row = lambda p, y, z, c="E": [p, p.upper(), y, "Club", 300, 10, [z], [0], c]; S = dict(weight=[1.], own=[.5, 2.], rows=[row("a", 2030, 0), row("a", 2029, 1), row("b", 2030, 300), row("b", 2029, 20), row("c", 2030, 100, "U")])
         self.assertEqual(players.alike(S, "E", 2030)["a"], [["b", "B", "Club", 2029, "E", 0], ["c", "C", "Club", 2030, "U", 1]])
+    def test_groups_on_court(self):
+        """Most used fives and pairs of a club. Moments with six players in the feed count for pairs, not for fives."""
+        N = len(lineups.SIDE); i = lineups.SIDE.index("m2"); side = lambda made: [made if k in (0, i) else 0 for k in range(N)]; row = lambda mask, sec, us, them: [0, mask, sec, *side(us), *side(them), 0, 0]
+        L = dict(wide=5 + 2 * N, noise=1, least=1, teams=[["AAA", "A", [[p, p] for p in "abcdef"], row(0b011111, 600, 12, 8) + row(0b111110, 900, 5, 5) + row(0b111111, 60, 9, 0)]]); fives, pairs = teams.together(L)["AAA"]
+        self.assertEqual([(f[0], f[1]) for f in fives], [(list("bcdef"), 15), (list("abcde"), 10)]); self.assertEqual(fives[1][2], 80.0); self.assertEqual(len(pairs), teams.PAIRS); self.assertEqual(pairs[0][:2], [["b", "c"], 26])
+    def test_places_now(self):
+        con = store.connect(":memory:"); add = lambda g, h, a, x, y, phase="RS": con.execute("insert into games(season,game,round,phase,played,tip,home,away,home_name,away_name,home_pts,away_pts,neutral) values(2030,?,?,?,1,'2030-10-01T18:00:00Z',?,?,?,?,?,?,0)", (g, g, phase, h, a, h, a, x, y))
+        add(1, "A", "B", 80, 70); add(2, "B", "A", 90, 85); add(3, "A", "C", 60, 70); add(4, "C", "B", 70, 90); add(5, "C", "A", 99, 1, "PO")
+        self.assertEqual(teams.standing(con, 2030), dict(B=(1, None), C=(2, None), A=(3, None)))          # A and C have one win each and C has lost less; the playoff game does not count
+        con.executemany("insert into groups(season,team,grp) values(2030,?,?)", [("A", "X"), ("B", "X"), ("C", "Y")]); self.assertEqual({t: v for t, v in teams.standing(con, 2030).items()}, dict(A=(1, "X"), B=(2, "X"), C=(1, "Y")))
     def test_player_page_data(self):
         con = store.connect(":memory:"); f = feeds(); two = f["Boxscore"]["Stats"][0]["PlayersStats"]
         for p in two: p["Team"] = "AAA"
@@ -270,10 +280,10 @@ class T(unittest.TestCase):
         self.assertEqual(sorted(R), ["AAA0", "AAA1", "AAA3", "AAA4"]); a = R["AAA0"]; self.assertEqual((a["log"][0][:7], a["shots"], a["league"][0]), ([1, "BBB", 1, 2, 0, 40.0, 2], [[0, 4100, 3]], [1, 2]))
         self.assertEqual((a["next"]["win"], a["next"]["exp"], a["next"]["opp"]), (70, 4.2, "Blue")); self.assertEqual(R["AAA1"]["log"][0][5], .1)          # one second on court still counts as playing
     def test_every_page_has_its_marks(self):
-        for file, template in [(p[0], p[2]) for p in build.PAGES + build.INNER + build.ARTICLES + [build.LIST]] + [("players.html", "players.html"), ("player-P1.html", "player.html")]:
+        for file, template in [(p[0], p[2]) for p in build.PAGES + build.INNER + build.ARTICLES + [build.LIST]] + [("players.html", "players.html"), ("player-P1.html", "player.html"), ("teams.html", "teams.html"), ("team-AAA.html", "team.html")]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
             for mark in ("/*DATA*/null", "<!--NAV-->"): self.assertEqual(html.count(mark), 1, f"{template} {mark}")
-            self.assertEqual(html.count("/*LOGO*/"), int("logo(" in html), template); self.assertEqual(build.nav(file).count("aria-current"), int(not file.startswith("player"))); self.assertEqual(build.nav(file).count('id="theme"'), 1); self.assertIn("data-theme=dark]{color-scheme:dark", html); self.assertNotIn("github", (html + build.nav(file)).lower())
+            self.assertEqual(html.count("/*LOGO*/"), int("logo(" in html), template); self.assertEqual(build.nav(file).count("aria-current"), int(not file.startswith(("player", "team")))); self.assertEqual(build.nav(file).count('id="theme"'), 1); self.assertIn("data-theme=dark]{color-scheme:dark", html); self.assertNotIn("github", (html + build.nav(file)).lower())
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))

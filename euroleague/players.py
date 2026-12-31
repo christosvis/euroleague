@@ -54,12 +54,15 @@ def seasons(con, season):
             for (p, t), d in B.groupby(["player", "team"], sort=False): out.setdefault(p, []).append([c.cup, y, name[t], len(d), *(round(float(v), 1) for v in d[SENT[:-1]].sum())])
     return {p: sorted(v, key=lambda r: (-r[1], r[0] != con.cup)) for p, v in out.items()}
 
+def measure(r, noise):
+    """[minutes, points difference per 100 possessions, the same against average opponents, luck] of summed rows from lineups.report. Same sums as the lineup page."""
+    from .lineups import SIDE, margin, poss
+    n = 1 + 2 * len(SIDE); p = poss(r[:n]); m = 100 * margin(r[:n])
+    return [round(r[0] / 60), *([round(m / p, 1), round((m - r[n]) / p, 1), round(196 * noise / p ** .5)] if p > 0 else [None] * 3)]
+
 def teammates(L, k=6):
     """{(team, player): dict} from lineups.report: the team with and without the player, and the teammates most often beside them. Same sums as the lineup page."""
-    from .lineups import SIDE, margin, poss
-    N = len(SIDE); wide = L["wide"]; out = {}
-    def show(r):
-        p = poss(r[:1 + 2 * N]); return [round(r[0] / 60), *([round(100 * margin(r[:1 + 2 * N]) / p, 1), round((100 * margin(r[:1 + 2 * N]) - r[1 + 2 * N]) / p, 1), round(196 * L["noise"] / p ** .5)] if p > 0 else [None] * 3)]
+    wide = L["wide"]; out = {}; show = lambda r: measure(r, L["noise"])
     for code, _, squad, flat in L["teams"]:
         A = np.array(flat, float).reshape(-1, wide); mask = A[:, 1].astype(np.int64); V = A[:, 2:]; on = [(mask >> i) & 1 == 1 for i in range(len(squad))]
         for i, (p, _) in enumerate(squad):

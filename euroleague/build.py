@@ -30,6 +30,7 @@ def posters(con, season):
     from . import posters
     return posters.report(con, season)
 
+@functools.lru_cache(maxsize=2)
 def scout(con, season):
     from . import scouting
     return scouting.report(con, season)
@@ -118,14 +119,29 @@ def players(con, season, cups, common, logo):
     from .moving import beside
     out = SITE / store.FOLDER[con.cup]; now = {q: beside(con, q) if q != con.cup else con for q in cups}; now = {q: c for q, c in now.items() if c}; ways = {q: up(con.cup, q) for q in now}
     names = [[*r, store.CUPS[q][1], ways[q]] for q in sorted(now, key=lambda q: q != con.cup) for r in p.listed(now[q], season)]
-    (out / "players.js").write_text("const PLAYERS=" + json.dumps(names, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/") + ";window.PLAYERS=PLAYERS;", encoding="utf-8")
+    teams = [[t, n, store.CUPS[q][1], ways[q]] for q in sorted(now, key=lambda q: q != con.cup) for t, n in sorted(clubs(now[q], season).items(), key=lambda x: x[1])]
+    (out / "players.js").write_text("".join(f"window.{k}=" + json.dumps(v, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/") + ";" for k, v in (("PLAYERS", names), ("TEAMS", teams))), encoding="utf-8")
     for f in out.glob("player-*.html"): f.unlink()          # someone whose games were removed must not keep a page
     R = p.report(con, season, shots(con, season), lineups(con, season), similar(con, season), _picks(con, season), _report(con, season)["forecast"])
     for d in R.values():
         need = {d["team"], *d["names"]}; write(f"player-{d['id']}.html", "player.html", common | dict(season=season, cup=con.cup, ways=ways) | d, {k: v for k, v in logo.items() if k in need}, d["name"], con.cup, cups, quiet=True)
-    clubs = {}
-    for d in sorted(R.values(), key=lambda d: -sum(g[5] for g in d["log"])): g = [x for x in d["log"] if x[5]]; clubs.setdefault((d["club"], d["team"]), []).append([d["id"], d["name"], round(sum(x[6] for x in g) / len(g), 1)])
-    write("players.html", "players.html", common | dict(count=len(R), clubs=[[t, n, l] for (n, t), l in sorted(clubs.items())]), logo, cup=con.cup, cups=cups); print(f"Built {len(R)} player pages in site/{store.FOLDER[con.cup]}")
+    squads = {}
+    for d in sorted(R.values(), key=lambda d: -sum(g[5] for g in d["log"])): g = [x for x in d["log"] if x[5]]; squads.setdefault((d["club"], d["team"]), []).append([d["id"], d["name"], round(sum(x[6] for x in g) / len(g), 1)])
+    write("players.html", "players.html", common | dict(count=len(R), clubs=[[t, n, l] for (n, t), l in sorted(squads.items())]), logo, cup=con.cup, cups=cups); print(f"Built {len(R)} player pages in site/{store.FOLDER[con.cup]}"); return R
+
+def clubs(con, season):
+    """{code: name} of the clubs with a page: those with a stored game this season."""
+    from . import players as p
+    name = p.clubs(con, season); return {t: name[t] for t in sorted(set(p.lines(con, season).team))}
+
+def teams(con, season, cups, common, logo, P):
+    """A page for every club and the list of them. P is what players() returned."""
+    from . import teams as m
+    for f in (SITE / store.FOLDER[con.cup]).glob("team-*.html"): f.unlink()
+    R = m.report(con, season, _report(con, season), scout(con, season), shots(con, season), lineups(con, season), P)
+    for d in R.values(): write(f"team-{d['id']}.html", "team.html", common | dict(season=season, cup=con.cup) | d, {k: v for k, v in logo.items() if k == d["id"] or k in d["names"]}, d["name"], con.cup, cups, quiet=True)
+    rows = [[d["id"], d["name"], d["group"], d["place"], [g[3:5] for g in d["log"] if g[3] is not None], d["net"], *(d["odds"][-1][1:] if d["odds"] else [None, None]), next((g[1:3] + g[5:7] for g in d["log"] if g[3] is None), None)] for d in sorted(R.values(), key=lambda d: (d["group"] or "", d["place"]))]
+    write("teams.html", "teams.html", common | dict(rows=rows, goals=_report(con, season)["goals"], over=next(iter(R.values()))["over"]), logo, cup=con.cup, cups=cups); print(f"Built {len(R)} team pages in site/{store.FOLDER[con.cup]}")
 
 # Light or dark: a sun or a moon, whichever the press leads to. Follows the device until someone chooses otherwise, which is remembered in this browser.
 # Going back to the device's own setting clears the choice. It sits in the menu so that it runs before the page is drawn.
@@ -143,14 +159,14 @@ def up(cup, other):
 def nav(current, cup="E", cups=("E",)):
     """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
     here = LIST[0] if current in [a[0] for a in ARTICLES] else dict((p[0], p[4]) for p in INNER).get(current, current)      # inside an article, Articles is marked but still a way back
-    if current.startswith("player-"): current = "players.html"          # the switch leads to the other competition's list: few players are in both
-    both = [p[0] for p in PAGES + INNER] + ["players.html"]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
+    current = "players.html" if current.startswith("player-") else "teams.html" if current.startswith("team-") else current          # the switch leads to the other competition's list: few players and no clubs are in both
+    both = [p[0] for p in PAGES + INNER] + ["players.html", "teams.html"]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
     switch = '<div class="cups" role="group" aria-label="Competition">' + "".join(f'<a href="{url(c, current if current in both or c == "E" else "index.html")}"{" aria-current=true" if c == cup else ""}>{store.CUPS[c][1]}</a>' for c in cups) + "</div>" if len(cups) > 1 else ""
     links = [f'<a href="{url(cup if f in both else "E", f)}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
     return "<nav>" + switch + "".join(links) + THEME + "</nav>"
 
 # Team logos: pages call logo(code or name) in front of a team's name. Clubs without one just get no picture.
-LOGO_CSS = ".logo{height:1.25em;width:1.25em;object-fit:contain;vertical-align:-.28em;margin-right:.4em;display:inline-block;background:#fff;border-radius:4px;padding:1px;box-sizing:border-box}.gap .logo{margin-left:.25em}h1 .logo{height:1em;width:1em;vertical-align:-.14em;margin-right:.3em}"
+LOGO_CSS = ".to{color:inherit;text-decoration:underline 1px color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}.to:hover{text-decoration-color:currentColor}@media print{.to{text-decoration:none}}.logo{height:1.25em;width:1.25em;object-fit:contain;vertical-align:-.28em;margin-right:.4em;display:inline-block;background:#fff;border-radius:4px;padding:1px;box-sizing:border-box}.gap .logo{margin-left:.25em}h1 .logo{height:1em;width:1em;vertical-align:-.14em;margin-right:.3em}"
 LOGO_JS = "const LOGO=%s,logo=t=>LOGO[t]?`<img class=\"logo\" src=\"logos/${LOGO[t]}.png\" alt=\"\">`:'';"
 
 def logos(con, season):
@@ -181,7 +197,7 @@ def write(file, template, data, logo={}, title="", cup="E", cups=("E",), quiet=F
 
 def build(con, season, cups=("E",)):
     """Write every page of con's competition. cups lists the competitions being built, for the switch. Articles are about the Euroleague only."""
-    for f in (_report, _picks, shots, lineups, similar): f.cache_clear()
+    for f in (_report, _picks, shots, scout, lineups, similar): f.cache_clear()
     logo = logos(con, season); others = {k: v for c in cups if c != con.cup for k, v in away(con, c, season).items()}; common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []; out = SITE / store.FOLDER[con.cup]
     now = con.execute("select phase,round from games where season=? and played=1 order by round desc limit 1", (season,)).fetchone(); late = {n: x[0].lower() + x[1:] if not x.startswith("Final Four") else x for n, x in playoffs.rounds([dict(g) for g in con.execute("select phase,round from games where season=?", (season,))], con.cup, season).items() if not x.startswith("Round")}
@@ -191,9 +207,9 @@ def build(con, season, cups=("E",)):
             d = data(con, season); write(file, template, common | d, logo, title, cups=cups)
             if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
         write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
-    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), others | logo if file == "similar.html" else logo, cup=con.cup, cups=cups)
+    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(codes={n: t for t, n in clubs(con, season).items()}) if file == "index.html" else {}) | (dict(article=listed[0]) if file == "index.html" and listed else {}), others | logo if file == "similar.html" else logo, cup=con.cup, cups=cups)
     for file, _, template, data, _ in INNER: write(file, template, common | data(con, season), logo, cup=con.cup, cups=cups)
-    players(con, season, cups, common, logo)
+    teams(con, season, cups, common, logo, players(con, season, cups, common, logo))
     from . import fantasy, feed
     (out / "feed.xml").write_text(feed.write(con, season, _report(con, season)), encoding="utf-8")
     (out / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us

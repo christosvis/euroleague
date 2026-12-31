@@ -212,7 +212,7 @@ def report(con, season):
     home0 = usual_home(con, season); ev = margins(con, season); before = earlier(con, season) or (None, None); score = learn(*moments(ev, full)[:2], prior=before[0]); cv = curves(ev, full, score); sh = shooting(con, season); oc = on_court(con, season)
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
-    rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
+    rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(i=r["player"], n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
     groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups, len(teams))]; off = lean(con, season) if groups else {}; even = level(con, season)
     called = playoffs.rounds(games, con.cup, season); regular = max(g["round"] for g in games if rs(g)); spare = playoffs.unneeded(games, con.cup, season); games = [g for g in games if g["game"] not in spare]
     rounds, prev, record, probs, scored = [], None, [], {}, set()
