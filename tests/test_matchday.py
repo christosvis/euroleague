@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, pathlib, shutil, subprocess, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, posters, articles, ask, beat, build, clock, fantasy, homecourt, lineups, live, moving, players, playoffs, recap, scouting, shotmaps, similar, store, table, teams, wintest
+from euroleague import analyse, posters, articles, ask, beat, build, clock, fantasy, homecourt, leaders, lineups, live, moving, players, playoffs, recap, scouting, shotmaps, similar, store, table, teams, wintest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
@@ -260,6 +260,9 @@ class T(unittest.TestCase):
     def test_similar_players_listed_once(self):
         row = lambda p, y, z, c="E": [p, p.upper(), y, "Club", 300, 10, [z], [0], c]; S = dict(weight=[1.], own=[.5, 2.], rows=[row("a", 2030, 0), row("a", 2029, 1), row("b", 2030, 300), row("b", 2029, 20), row("c", 2030, 100, "U")])
         self.assertEqual(players.alike(S, "E", 2030)["a"], [["b", "B", "Club", 2029, "E", 0], ["c", "C", "Club", 2030, "U", 1]])
+    def test_leaders(self):
+        S = pd.Series(dict(a=5, b=9, c=5, d=5, e=0)); self.assertEqual(leaders.top(S, 2), ([[1, "b", 9.0], [2, "a", 5.0]], 2))          # two more are level with the last one shown
+        self.assertEqual(leaders.top(S, 10)[1], 0); self.assertNotIn("e", [r[1] for r in leaders.top(S)[0]]); self.assertEqual(leaders.top(S[:0]), ([], 0))
     def test_groups_on_court(self):
         """Most used fives and pairs of a club. Moments with six players in the feed count for pairs, not for fives."""
         N = len(lineups.SIDE); i = lineups.SIDE.index("m2"); side = lambda made: [made if k in (0, i) else 0 for k in range(N)]; row = lambda mask, sec, us, them: [0, mask, sec, *side(us), *side(them), 0, 0]

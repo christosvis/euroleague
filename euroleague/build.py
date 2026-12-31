@@ -15,16 +15,20 @@ def matchday(con, season): return {k: v for k, v in _report(con, season).items()
 
 def beat(con, season):
     from . import beat
-    return beat.report(con, season, _report(con, season)["forecast"])
+    return beat.report(con, season, _report(con, season)["forecast"]) | dict(codes={n: t for t, n in clubs(con, season).items()})
 
 def live(con, season):
     from . import live
-    return live.report(con, season, _report(con, season))
+    return live.report(con, season, _report(con, season)) | dict(clubs=list(clubs(con, season)))
 
 @functools.lru_cache(maxsize=2)
 def shots(con, season):
     from . import shotmaps
     return shotmaps.report(con, season)
+
+def leaders(con, season):
+    from . import leaders
+    return leaders.report(con, season)
 
 def posters(con, season):
     from . import posters
@@ -103,7 +107,7 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("beat.html", "Beat the model", "beat.html", beat),
          ("ask.html", "Ask", "ask.html", asked)]
 # Built for both competitions too, but reached from the page named last instead of the menu.
-INNER = [("posters.html", "Shot map posters", "posters.html", posters, "shots.html")]
+INNER = [("posters.html", "Shot map posters", "posters.html", posters, "shots.html"), ("leaders.html", "Leaders", "leaders.html", leaders, "index.html")]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
 ARTICLES = [("eurocup-form.html", "Does EuroCup form carry over?", "article.html", carry, "2026-12-30"),
             ("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
@@ -117,6 +121,12 @@ ARTICLES = [("eurocup-form.html", "Does EuroCup form carry over?", "article.html
 LIST = ("articles.html", "Articles", "articles.html")
 
 FIND_CSS = "#seek{position:relative;max-width:420px}#seek label{display:block;font-size:14px;font-weight:600}#seek input{display:block;width:100%;font:600 16px Archivo,Arial,sans-serif;min-height:44px;border:2px solid currentColor;background:transparent;color:inherit;border-radius:4px;padding:0 10px;margin-top:4px}#seek input::placeholder{color:inherit;opacity:.75}#seekl{position:absolute;z-index:8;left:0;right:0;background:var(--bg);color:var(--ink);border-radius:0 0 4px 4px;box-shadow:0 6px 20px rgb(0 0 0/.3)}#seekl a{display:block;padding:8px 12px;min-height:44px;text-decoration:none;color:inherit;border-bottom:1px solid var(--line);line-height:1.4}#seekl a:hover,#seekl a:focus{background:var(--soft)}#seekl span{color:var(--mut);font-size:14px;margin-left:6px}#seeks{font-size:14px;min-height:0}"
+
+def mentions(con, season, d):
+    """[[page, name]] of the players and clubs of this season that an article names, longest first. Names shared by two players are left out."""
+    from . import players as p
+    text = json.dumps(d, ensure_ascii=False, default=str); known = [n for n in store.names(con).values()]; L = [[f"player-{i}.html", n] for i, n, _ in p.listed(con, season) if known.count(n) == 1] + [[f"team-{t}.html", n] for t, n in clubs(con, season).items()]
+    return sorted((x for x in L if json.dumps(x[1], ensure_ascii=False)[1:-1] in text), key=lambda x: -len(x[1]))
 
 def players(con, season, cups, common, logo):
     """A page for every player of the season, the list of them all, and players.js, which the search box reads."""
@@ -209,7 +219,7 @@ def build(con, season, cups=("E",)):
     common |= dict(through=f"the {playoffs.AFTER[now['phase']]}" if now and now["phase"] in playoffs.NAMES else f"round {now['round'] if now else 0}", late=late)       # how other pages say how far the data goes
     if con.cup == "E":
         for file, title, template, data, day in ARTICLES:
-            d = data(con, season); write(file, template, common | d, logo, title, cups=cups)
+            d = data(con, season); write(file, template, common | d | dict(links=mentions(con, season, d)), logo, title, cups=cups)
             if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
         write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
     for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(codes={n: t for t, n in clubs(con, season).items()}) if file == "index.html" else {}) | (dict(article=listed[0]) if file == "index.html" and listed else {}), others | logo if file == "similar.html" else logo, cup=con.cup, cups=cups)
