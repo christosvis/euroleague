@@ -94,6 +94,12 @@ Nothing new is estimated. Odds, chances, rates, shots and lineups are the number
 - **Most used fives** leave out moments when the feed has more or fewer than five players on court. The lineup page counts six as every five in it, so its minutes can be a little higher.
 - **Checked on 31 December 2026** for all 52 clubs: records, odds, chances, rates, squad averages and shot counts agree with their pages. So do 673 of 676 pairs and fives; the other three are fives with six players in the feed.
 
+## League leaders
+
+- **Per game** counts players in at least half of their club's games, the same rule as the ranks on player pages.
+- **Shooters** need a number of attempts for every game their club has played: 3 twos, 2 threes or 1.5 free throws.
+- **Checked on 31 December 2026** against the averages Euroleague publishes, for 180 places in the two competitions. All agree, except that Euroleague rounds an exact half to the even digit, so 19.95 is 20.0 there and 19.9 here. Its list also asks for more games than ours, which leaves out eight of the places we show.
+
 ## Corrections
 
 - **29 December 2026, points above expected.** The model first used the feed's fast-break and second-chance flags. Those are only set on made shots, so the model partly knew the result. Season totals were wrong by up to about 19 points for a player. The flags are no longer used, and a test guards against it.
