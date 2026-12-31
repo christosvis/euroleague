@@ -43,8 +43,8 @@ Left to do:
 
 - [x] Fit the in-game win model on past seasons and test it on this one. It did not beat the page's model, so the page is unchanged. See [METHODS.md](METHODS.md#in-game-win-chances-tested-on-past-seasons).
 - [x] Check that the baskets add up to the final score in past seasons. They do in all 1,063 games.
-- [ ] Before next season starts: the win model learns from the current season only, so it will be poor in the first rounds. Start from past seasons and move to the new one as games come in.
-- [ ] Owner: should the win chance include which team is stronger? More accurate in past seasons, but the chart would no longer start near even.
+- [x] Start the win model from past seasons, and move to the new one as games come in.
+- [x] Count which team is stronger. Owner's choice (31 December 2026): a second, thinner line, and the first stays as it was.
 
 ## 2. Shot maps
 

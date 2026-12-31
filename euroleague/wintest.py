@@ -120,5 +120,38 @@ def report(con, test):
         d, full, own = (np.concatenate([x[i] for x in sel]) for i in (1, 2, 3))
         print(f"  {name}: " + "; ".join(f"{k} without {brier(own, d)[i].mean():.4f} with {brier(full, d)[i].mean():.4f} ({gap(brier(full, d)[i], brier(own, d)[i], d[i])})" for k, i in (("all", d[:, 1] >= 0), ("tip-off", d[:, 1] == 0), ("half-time", d[:, 1] == 1200), ("Q4", d[:, 1] >= 1800))))
 
+START = (10, 20, 40, 80, 160)           # games played so far
+
+def start(con, test):
+    """How should a new season begin? After n games, learned from this season alone, from past seasons alone, or from both, scored on the next 40 games. Then what knowing the forecast adds."""
+    seasons = [r[0] for r in con.execute("select distinct season from events order by 1")]; ev, G, pre = {}, {}, {}
+    if len(seasons) < 3: return print("Not enough seasons for the start of a season")
+    for s in seasons: ev[s] = A.margins(con, s); G[s] = [dict(g) for g in con.execute("select * from games where season=? and played=1 order by tip,game", (s,)) if g["game"] in ev[s]]; pre[s] = A.forecasts(con, s)
+    keep = (0, 10, 20, 40, 80, 160, 1e6)
+    for name, known in (("score only", False), ("with the forecast", True)):
+        print(f"\n6. {store.CUPS[con.cup][1]}, {name}: brier on the next 40 games, by games played so far and how many games past seasons count for")
+        print(f"  {'games so far':>14s}" + "".join(f"{'past only' if k > 1e5 else k:>12}" for k in keep)); M = {s: [A.moments(ev[s], [g], pre[s] if known else None) for g in G[s]] for s in seasons}; cut = slice(0, 2 if known else 3); total = {}
+        join = lambda l: tuple(np.concatenate(v) for v in zip(*l))
+        for n in START:
+            out = {k: [] for k in keep}
+            for s in seasons:
+                if len(G[s]) < n + 20: continue
+                X, y, b = join([m for o in seasons if o != s for m in M[o]]); X = X[:, cut]; w = A.learn(X, y, b); prior = (w, A.information(X, w, b, len(y) / 80)); a, c, d = join(M[s][:n]); a = a[:, cut]; e, f, g = join(M[s][n:n + 40]); e = e[:, cut]
+                for k in keep: out[k].append((expit(g + e @ (A.learn(a, c, d, prior, k) if k else A.learn(a, c, d))) - f) ** 2)
+            print(f"  {n:14d}" + "".join(f"{np.concatenate(v).mean():12.4f}" for v in out.values()))
+            for k, v in out.items(): total.setdefault(k, []).append(np.concatenate(v).mean())
+        print(f"  {'mean':>14s}" + "".join(f"{np.mean(v):12.4f}" for v in total.values()))
+    print(f"\n7. {store.CUPS[con.cup][1]}: each season, both ways learned from it (unseen games) with past seasons worth {A.PAST_GAMES} games. The last column lets the forecast's weight vary")
+    for s in seasons:
+        g = [x for x in G[s] if x["game"] in pre[s]]; X, y, _ = A.moments(ev[s], g); _, _, b = A.moments(ev[s], g, pre[s]); ids = np.repeat(np.arange(len(g)), 80); others = lambda k: join([A.moments(ev[o], G[o], pre[o] if k else None) for o in seasons if o != s])
+        P = []
+        for k in (0, 1, 2):
+            U = [X, X[:, :2], np.c_[X[:, :2], b]][k]; base = b if k == 1 else b * 0; OX, oy, ob = others(k > 0); O = [OX, OX[:, :2], np.c_[OX[:, :2], ob]][k]; ob = ob if k == 1 else ob * 0; w = A.learn(O, oy, ob); prior = (w, A.information(O, w, ob, len(oy) / 80)); p = np.zeros(len(y))
+            for a, c in GroupKFold(10).split(U, groups=ids): p[c] = expit(base[c] + U[c] @ A.learn(U[a], y[a], base[a], prior))
+            P.append((p - y) ** 2)
+        d = np.c_[ids, ids]; t = np.tile(np.arange(80), len(g)); q = lambda i: f"{P[0][i].mean():.4f} {P[1][i].mean():.4f} {P[2][i].mean():.4f}"
+        print(f"  {s}: {len(g)} games, all {q(t >= 0)}, tip-off {q(t == 0)}, half-time {q(t == 40)}, last quarter {q(t >= 60)} | with forecast minus without {gap(P[1], P[0], d)} | forecast weight {w[2]:.2f}")
+
 if __name__ == "__main__":
-    report(store.connect("euroleague.db"), int(sys.argv[1]) if len(sys.argv) > 1 else 2026)
+    test = int(sys.argv[1]) if len(sys.argv) > 1 else 2026
+    report(store.connect("euroleague.db"), test); start(store.connect("euroleague.db"), test); start(store.connect("eurocup.db", "U"), test)

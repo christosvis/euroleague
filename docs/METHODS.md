@@ -8,7 +8,8 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 | Game forecasts | Rating gap plus home advantage, turned into a chance with a normal curve that includes rating uncertainty | 2022-23 to 2025-26, 1,187 games: error (Brier) 0.201 to 0.222 by season, against 0.223 to 0.241 for a constant home chance. Teams given about 74% won 73%. This season it has picked 106 of 180 winners; always picking the home team gives 97. |
 | Season odds | 10,000 simulations of the remaining regular season. The draws are fixed, so the same games should give the same odds on any computer. Teams level on wins are split by the [official rules](#ties-and-playoffs). | The tie-breaks match past official tables; the odds as a whole are not tested, the game forecasts under them are |
 | Playoff chances | 10,000 simulations of the remaining knockout games, with the official pairings, home games and results so far. | [Past playoffs](#ties-and-playoffs) |
-| In-game win chance | Logistic regression on margin, time left and home court, fitted on this season | On unseen games the error is 0.154, against 0.248 for a constant, and stated chances land within 5 points of what happened. Tested against past seasons, [see below](#in-game-win-chances-tested-on-past-seasons). Ignores which team is stronger. |
+| In-game win chance | Logistic regression on margin, time left and home court, fitted on this season | On unseen games the error is 0.154, against 0.248 for a constant, and stated chances land within 5 points of what happened. Tested against past seasons, [see below](#in-game-win-chances-tested-on-past-seasons). The thick line. Ignores which team is stronger. |
+| In-game win chance, strength counted | The same, but it starts at our forecast before the game, whose weight fades with the clock. The thin line. | [Better on unseen games](#counting-team-strength-and-starting-a-season) in both competitions |
 | Points above expected | Points minus what an average player gets from the same distance and angle. Players are never judged by a model that saw their own shots. | One half of a season barely predicts the other (correlation 0.20, 82 players). Shot selection is steadier (0.64). Cannot see defenders. |
 | Shot areas | Rim within 1.25 m, short twos within 3 m, mid-range beyond that, corner threes up to 1.475 m out from hoop level, non-corner threes the rest | Totals match the database for all 20 teams, both directions, and all 311 players. On maps, spots under 10 shots (league), 8 (team) or 4 (player) are grey. |
 | On-court difference | Team margin per 40 minutes with a player minus without him | Lineups match official plus-minus in 99.1% of player-games, and the lineup explorer in all of them. Teammates affect it heavily. |
@@ -68,10 +69,37 @@ Measured on 30 December 2026: 1,063 games from 2023-24 to 2025-26 and 195 from t
 - **The page keeps learning from the current season.** Past seasons bring no gain. They tie in a normal season and look worse in this one, by 0.010 (−0.001 to 0.021).
 - **The reason is home advantage.** Home teams won 62% to 65% in past seasons and 54% so far in this one. The past model calls an even game 65% for the home team; when it said 36%, home teams won 15%. With its home edge refitted to this season, the gap shrinks to 0.001.
 - **Late-game detail did not help.** Adding five-second steps in the last two minutes, two other time curves and decision trees were compared on past seasons only. None beat the page's form.
-- **Knowing the stronger team would help.** In past seasons the error falls from 0.168 to 0.161 (gain 0.002 to 0.012), mostly early in games. This season shows no gain, but its range is wide: 0.010 better to 0.019 worse. It would also change what the chart means, so it is the owner's choice.
+- **Knowing the stronger team helps,** mostly early in games. It would change what the line means, so since 31 December 2026 it has a thin line of its own. See below.
 - **Fixed on the way:** time left now counts to the end of the current overtime. Before, a game with two overtimes counted to the end of the last one. Eight past games had that, none this season.
 
 The same-season figures use games from before and after each scored game, so they are a little kinder than a live forecast would be.
+
+### Counting team strength, and starting a season
+
+Measured on 31 December 2026 on four seasons of each competition. Sections 6 and 7 of `euroleague/wintest.py`.
+
+**The thin line.** Its log-odds are margin and time, as in the thick line, plus the log-odds of our forecast times the square root of the share of regulation left. At tip-off it equals the forecast. Letting the forecast's weight vary gave no steady gain, so it is fixed at one.
+
+| Season | Euroleague: score only | strength counted | EuroCup: score only | strength counted |
+|---|---|---|---|---|
+| 2023-24 | 0.170 | 0.158 | 0.166 | 0.152 |
+| 2024-25 | 0.167 | 0.159 | 0.163 | 0.151 |
+| 2025-26 | 0.166 | 0.162 | 0.156 | 0.146 |
+| 2026-27 so far | 0.151 | 0.151 | 0.148 | 0.136 |
+
+The gain is clear in six of the eight; in the Euroleague's last two seasons it is within what luck could do. It comes mostly from the first half.
+
+**The first rounds of a season.** Both models start from the three seasons before, counted as 40 games, and move to the new season as games come in (`analyse.earlier`). Error on the next 40 games, average of four seasons:
+
+| Games played so far | Euroleague: this season alone | with past seasons | EuroCup: alone | with past seasons |
+|---|---|---|---|---|
+| 10 | 0.172 | 0.169 | 0.164 | 0.150 |
+| 20 | 0.180 | 0.175 | 0.158 | 0.155 |
+| 40 | 0.174 | 0.175 | 0.165 | 0.162 |
+| 80 | 0.167 | 0.167 | 0.163 | 0.161 |
+| 160 | 0.149 | 0.149 | 0.161 | 0.161 |
+
+With strength counted, the start matters more: from 0.233 to 0.167 after 10 Euroleague games. Any count from 20 to 160 games does about as well. Without past seasons in the database, both models learn from the current season alone, as before.
 
 ## Similar players
 
