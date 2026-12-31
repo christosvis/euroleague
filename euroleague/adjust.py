@@ -36,7 +36,8 @@ def impact(L):
 
 def faced(L, who, edge):
     """{(team, game, five): [seconds, margin, margin an average five would have had against those opponents in that place, margin the five's own players add]}"""
-    out = collections.defaultdict(lambda: [0., 0., 0., 0.]); add = lambda five: sum(who[p][0] for p in five if p in who)
+    out = collections.defaultdict(lambda: [0., 0., 0., 0.]); raw = lambda five: sum(who[p][0] for p in five if p in who)
+    usual = sum(x[4] * (raw(x[2]) + raw(x[3])) for x in L) / max(2 * sum(x[4] for x in L), 1); add = lambda five: raw(five) - usual          # zero is the average five on court, not the average name on a list
     for _, g, h, a, sec, d, home, away in L:
         s = sec / 2400; H, A = add(h), add(a)
         for t, five, sign, opp, own in ((home, h, 1, A, H), (away, a, -1, H, A)):

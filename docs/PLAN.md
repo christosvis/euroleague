@@ -30,7 +30,8 @@ Left to do:
 - [x] Use the official tie-break rules in the season odds. See [METHODS.md](METHODS.md#ties-and-playoffs).
 - [x] Playoffs: named rounds, every series, and chances to go further. Tried on the 2025-26 playoffs and on made-up results.
 - [ ] Look at it when the first real rounds arrive: EuroCup eighthfinals from 2 February 2027, Euroleague play-in on 20 April 2027.
-- [ ] Before 2027-28: the Euroleague moves to 24 teams in two conferences, with a new play-in. Update `playoffs.py`, `analyse.aims` and the table.
+- [x] The Euroleague's 24 teams from 2027-28, as far as it is announced: top six and top twelve in the season odds, and no playoff chances until the pairings are known.
+- [ ] When the 2027-28 bylaws are out, check four things. **Pairings** of the play-in and playoffs, for `playoffs.Bracket` and `known`. **Series lengths**, for `playoffs.need`. **One table or two:** press reports of December 2026 speak of places 7 to 12 in "the regular season standings", which reads as one table. **Tie-breaks:** clubs of different conferences meet once, and `table.places` ignores head-to-head until teams have met twice.
 
 ## 1. Past seasons in the database
 
@@ -65,7 +66,7 @@ For item 4, `analyse.stints` gives every stretch of play with the players on cou
 Left to do:
 
 - [x] Compare two teams side by side: `#team-OLY-vs-PAN`, home team first.
-- [ ] Add past seasons once item 1 is done.
+- [x] Season by season: this one and up to three before, on each team's sheet.
 
 ## 4. Lineup explorer
 
@@ -73,7 +74,7 @@ Live at https://christosvis.github.io/euroleague/lineups.html. Mark players on o
 
 Left to do:
 
-- [ ] Adjust for opponents and teammates. Needs item 1, because one season is too little.
+- [x] Adjust for opponents and teammates. The adjustment helps a little; the players' own records are the better guide. See [METHODS.md](METHODS.md#lineup-explorer).
 
 ## 5. Live game page
 
@@ -88,7 +89,7 @@ Live at https://christosvis.github.io/euroleague/live.html, and the same for the
 
 ## 6. Similar player finder
 
-Live at https://christosvis.github.io/euroleague/similar.html. Ten closest players for anyone with 200 minutes in a season, 2023-24 to now, with the traits they share and a side-by-side view. A player's own previous season is in the top ten 82% of the time. See [METHODS.md](METHODS.md#similar-players).
+Live at https://christosvis.github.io/euroleague/similar.html. Ten closest players for anyone with 200 minutes in a season, 2023-24 to now, in both competitions together, with the traits they share and a side-by-side view. A player's own previous season is in the top ten 82% of the time. See [METHODS.md](METHODS.md#similar-players).
 
 It needs the past seasons in the workflow cache. Without them it still builds, covers this season only and prints a CHECK message.
 

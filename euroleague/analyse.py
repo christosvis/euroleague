@@ -34,9 +34,9 @@ def win_prob(w, cov, sd, ix, g):
     x = np.zeros(len(w)); x[ix[g["home"]]] = 1; x[ix[g["away"]]] = -1; x[-1] = g.get("phase") != "FF"          # the Final Four is in one place
     return float(norm.cdf(x @ w / np.sqrt(sd ** 2 + x @ cov @ x)))
 
-def aims(groups):
-    """The two finishing places worth showing: [(places, name)], the main one first. With groups, places count inside the group."""
-    return [(4, "top four"), (1, "first")] if groups else [(6, "top six"), (10, "top ten")]
+def aims(groups, k=20):
+    """The two finishing places worth showing: [(places, name)], the main one first. With groups, places count inside the group. k is the number of teams: with 24, from 2027-28, places 7 to 12 go to the play-in."""
+    return [(4, "top four"), (1, "first")] if groups else [(6, "top six"), (12, "top twelve") if k > 20 else (10, "top ten")]
 
 def odds(played, left, teams, model, seed=0, groups={}, level={}):
     """Chances for the two aims, from playing the rest of the regular season many times. groups is {team: group}, or empty for one table."""
@@ -47,7 +47,7 @@ def odds(played, left, teams, model, seed=0, groups={}, level={}):
         h, a = ix[g["home"]], ix[g["away"]]; d = draw[:, h] - draw[:, a] + draw[:, k] + rng.normal(0, sd, SIMS); won = d > 0
         gap = np.where(abs(d) < OVERTIME, 0, np.where(won, np.ceil(d), np.floor(d)))      # a game won in overtime counts as level when ties are broken
         W[:, h] += won; W[:, a] += ~won; V[:, h, a] += won; V[:, a, h] += ~won; M[:, h] += gap; M[:, a] -= gap; D[:, h, a] += gap; D[:, a, h] -= gap; B[h, a] += 1; B[a, h] += 1; N[[h, a]] += 1
-    place = np.zeros((SIMS, k), int); (a, _), (b, _) = aims(groups)
+    place = np.zeros((SIMS, k), int); (a, _), (b, _) = aims(groups, k)
     for x in sorted(set(groups.values())) or [None]: m = [ix[c] for c in teams if groups.get(c) == x]; q = np.ix_(m, m); place[:, m] = table.places(W[:, m], V[:, *q], D[:, *q], M[:, m], B[q], N[m], t["P"][m], t["Q"][m])
     return {c: dict(w=int(t["W"][i]), l=int(t["N"][i] - t["W"][i]), xw=W[:, i].mean(), aim=(place[:, i] <= a).mean(), also=(place[:, i] <= b).mean(), place=place[:, i].mean()) for c, i in ix.items()}
 
@@ -213,7 +213,7 @@ def report(con, season):
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
     rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
-    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups)]; off = lean(con, season) if groups else {}; even = level(con, season)
+    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups, len(teams))]; off = lean(con, season) if groups else {}; even = level(con, season)
     called = playoffs.rounds(games, con.cup, season); regular = max(g["round"] for g in games if rs(g)); spare = playoffs.unneeded(games, con.cup, season); games = [g for g in games if g["game"] not in spare]
     rounds, prev, record, probs, scored = [], None, [], {}, set()
     numbers = sorted({g["round"] for g in done})
