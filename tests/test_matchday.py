@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, articles, beat, build, clock, fantasy, homecourt, lineups, live, moving, playoffs, recap, scouting, shotmaps, similar, store, table, wintest
+from euroleague import analyse, posters, articles, beat, build, clock, fantasy, homecourt, lineups, live, moving, playoffs, recap, scouting, shotmaps, similar, store, table, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -251,13 +251,19 @@ class T(unittest.TestCase):
         d = M[M.frm == "U"]; c = moving.fit(np.c_[np.ones(len(d)), moving.rate(d, "a", "pir"), d.to == "E"], moving.rate(d, "b", "pir"), d.player); self.assertTrue(c[2][1] < -3 < c[2][2], c); self.assertTrue(c[1][1] < .8 < c[1][2], c)
         self.assertIsNone(moving.study(store.connect(":memory:"), 2030))
     def test_every_page_has_its_marks(self):
-        for file, template in [(p[0], p[2]) for p in build.PAGES + build.ARTICLES + [build.LIST]]:
+        for file, template in [(p[0], p[2]) for p in build.PAGES + build.INNER + build.ARTICLES + [build.LIST]]:
             html = (build.ROOT / "pages" / template).read_text(encoding="utf-8")
             for mark in ("/*DATA*/null", "<!--NAV-->"): self.assertEqual(html.count(mark), 1, f"{template} {mark}")
             self.assertEqual(html.count("/*LOGO*/"), int("logo(" in html), template); self.assertEqual(build.nav(file).count("aria-current"), 1); self.assertEqual(build.nav(file).count('id="theme"'), 1); self.assertIn("data-theme=dark]{color-scheme:dark", html); self.assertNotIn("github", (html + build.nav(file)).lower())
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))
+    def test_poster_shots_unpack(self):
+        from euroleague import posters
+        s = pd.DataFrame(dict(x=[0, -748, 740, 5], y=[0, -155, 940, 1304], value=[2, 3, 3, 3], made=[1, 0, 1, 0])); got = []
+        for c in posters.pack(s):
+            self.assertEqual(len(c), 3); n = sum(posters.ABC.index(k) << (12 - 6 * i) for i, k in enumerate(c)); y, x = divmod(n >> 2, posters.WIDE); got.append((x * posters.STEP + posters.LEFT, y * posters.STEP + posters.TOP, n >> 1 & 1, 3 if n & 1 else 2, y == posters.HIGH - 1))
+        for g, r in zip(got, s.itertuples()): self.assertLessEqual(abs(g[0] - r.x), 3); self.assertEqual(g[2:], (r.made, r.value, r.y > 950)); self.assertTrue(r.y > 950 or abs(g[1] - r.y) <= 3)
     def test_packed_shots_unpack(self):
         s = pd.DataFrame(dict(x=[0, -660, 680, 5, -300, 9000], y=[10, 100, 300, 250, 400, 1304], value=[2, 3, 3, 2, 2, 3], made=[1, 0, 1, 1, 0, 0], fastbreak=[1, 0, 0, 0, 0, 0], second_chance=[0, 1, 0, 0, 0, 0], home=[1, 0, 1, 0, 1, 0]))
         where, what = shotmaps.pack(s); self.assertEqual((what // 4).tolist(), [0, 3, 4, 1, 2, 4]); self.assertEqual((what & 1).tolist(), s.made.tolist()); self.assertEqual((what & 2).astype(bool).tolist(), s.home.astype(bool).tolist())
