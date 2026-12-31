@@ -14,7 +14,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 5 | Live game page | Page | Done |
 | 6 | Similar player finder | Page | Done |
 | 7 | Automatic round recap | Text | Done |
-| 8 | Beat the model | Game | Owner |
+| 8 | Beat the model | Game | Done |
 | 9 | Ask-the-data assistant | Tool | Owner |
 | 10 | Shot map posters | Print | Owner |
 | 11 | EuroCup | Pages | Done |
@@ -107,9 +107,16 @@ Left to do:
 
 ## 8. Beat the model
 
-- **Shows:** friends pick winners each round against the forecast, with a season table.
-- **Owner decides:** where picks are stored. GitHub Pages cannot save anything, so this needs a small backend and a privacy note, or picks kept only in each visitor's browser with a code to share.
-- **Watch for:** lock picks at tip-off. Score by confidence as well as right or wrong. No money.
+Live at https://christosvis.github.io/euroleague/beat.html, and the same for the EuroCup. Visitors pick winners and say how sure they are. The model's forecast plays by the same rules. The forecasts come from `euroleague/beat.py`; all the rest is in `pages/beat.html`. Scoring is in [METHODS.md](METHODS.md#beat-the-model).
+
+- **Owner's decision (31 December 2026):** picks stay in each visitor's browser, with no accounts and no server. A link carries a player's picks to friends or to another device.
+- **Storage:** `beat-me` (name and a random id), `beat-E2026` (picks) and `beat-E2026-friends`. A pick is one digit, 1 to 6. Never change its meaning, or old picks and links break.
+- **Before moving to another address:** browsers keep these per address, so everyone's picks would be lost. Leave a page at the old address that sends visitors to the new one with their own link (`#from=...`).
+
+Left to do:
+
+- [ ] Look at it once the first picked games have finished: EuroCup on 5 January 2027, Euroleague on 6 January 2027.
+- [ ] Owner: a shared table for everyone would need a small server and a privacy note.
 
 ## 9. Ask-the-data assistant
 

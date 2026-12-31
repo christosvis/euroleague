@@ -1,13 +1,20 @@
 """Turns data into pages. To add a page, write pages/<name>.html and a function here, then list it in PAGES."""
-import json, os, pathlib
+import functools, json, os, pathlib
 from . import playoffs, store
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
-def matchday(con, season):
+@functools.lru_cache(maxsize=2)
+def _report(con, season):        # two pages need it, and it takes seconds
     from . import analyse
     return analyse.report(con, season)
+
+def matchday(con, season): return {k: v for k, v in _report(con, season).items() if k != "forecast"}
+
+def beat(con, season):
+    from . import beat
+    return beat.report(con, season, _report(con, season)["forecast"])
 
 def live(con, season):
     from . import live
@@ -76,7 +83,8 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("scout.html", "Scouting", "scout.html", scout),
          ("lineups.html", "Lineups", "lineups.html", lineups),
          ("similar.html", "Similar players", "similar.html", similar),
-         ("fantasy.html", "Fantasy", "fantasy.html", picks)]
+         ("fantasy.html", "Fantasy", "fantasy.html", picks),
+         ("beat.html", "Beat the model", "beat.html", beat)]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
 ARTICLES = [("eurocup-form.html", "Does EuroCup form carry over?", "article.html", carry, "2026-12-30"),
             ("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
@@ -96,7 +104,7 @@ THEME = """<button id="theme" class="theme" type="button"><svg class="sun" viewB
 b.addEventListener('click',()=>{const t=now()==='dark'?'light':'dark',same=t===own();if(same)delete r.dataset.theme;else r.dataset.theme=t;show();try{same?localStorage.removeItem('theme'):localStorage.setItem('theme',t)}catch{}})}
 </script>"""
 THEME_CSS = ".theme{margin:0 -10px 0 auto;flex:none;width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:4px;color:inherit;cursor:pointer}.theme:hover{background:var(--soft)}.theme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.theme .moon{fill:currentColor;stroke:none}.theme[data-now=dark] .moon,.theme[data-now=light] .sun{display:none}@media print{.theme{display:none!important}}"
-CUPS_CSS = ".cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex-basis:100%;min-height:52px;margin:0 0 -4px}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
+CUPS_CSS = "nav{column-gap:18px}.cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex-basis:100%;min-height:52px;margin:0 0 -4px}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
 
 def nav(current, cup="E", cups=("E",)):
     """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
@@ -132,6 +140,7 @@ def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
 
 def build(con, season, cups=("E",)):
     """Write every page of con's competition. cups lists the competitions being built, for the switch. Articles are about the Euroleague only."""
+    _report.cache_clear()
     logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []; out = SITE / store.FOLDER[con.cup]
     now = con.execute("select phase,round from games where season=? and played=1 order by round desc limit 1", (season,)).fetchone(); late = {n: x[0].lower() + x[1:] if not x.startswith("Final Four") else x for n, x in playoffs.rounds([dict(g) for g in con.execute("select phase,round from games where season=?", (season,))], con.cup, season).items() if not x.startswith("Round")}
