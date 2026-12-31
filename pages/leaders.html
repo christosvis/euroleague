@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{{CUP}} leaders</title>
+<meta name="description" content="The {{CUP}}’s top players this season in points, PIR, rebounds, assists, steals, blocks and shooting.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#161616,#f1f1f1);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dcdcdc,#383838);--org:light-dark(#ff7a2f,#b8480f);--onorg:light-dark(#1a0d04,#fff);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--soft:light-dark(#f4f4f4,#1e1e1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+nav{display:flex;flex-wrap:wrap;gap:0 24px;padding:0 max(16px,calc((100vw - 1200px)/2));font-size:15px}nav a{color:inherit;min-height:44px;display:flex;align-items:center;text-decoration:none}nav a:hover{text-decoration:underline}nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--org)}
+h1,h2{font-stretch:112%;line-height:1.08;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(30px,4vw,48px)}h2{font-size:clamp(22px,2.4vw,28px)}p{margin:0;max-width:68ch}.mut{color:var(--mut)}.sm{font-size:14px}a{color:inherit;text-underline-offset:3px}
+.hero{background:var(--org);color:var(--onorg);padding:24px max(16px,calc((100vw - 1200px)/2)) 28px}:focus-visible{outline:3px solid var(--c1);outline-offset:2px}[hidden]{display:none!important}
+footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--soft);font-size:14px;color:var(--mut)}footer p+p{margin-top:8px}
+.hero p{margin-top:10px}main{padding:28px max(16px,calc((100vw - 1200px)/2)) 56px}.bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.seg{display:flex;border:1px solid var(--mut);border-radius:4px;overflow:hidden}.seg button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;cursor:pointer}.seg button+button{border-left:1px solid var(--mut)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:36px 44px;margin:24px 0 48px}h3{font-size:20px;font-stretch:112%;font-weight:800;margin:0 0 6px}table{border-collapse:collapse;width:100%;font-size:15px}td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{width:30px;color:var(--mut)}td:last-child{text-align:right;font-weight:700;padding-left:12px;white-space:nowrap}td small{display:block;font-size:13px;font-weight:400;color:var(--mut);line-height:1.5}tr.one td{font-weight:700}tr.one td:last-child{font-size:20px;line-height:1.2}.grid p{margin-top:8px}
+@media(max-width:600px){.seg{width:100%}.seg button{flex:1;padding:0 4px}}
+</style></head><body>
+<!--NAV-->
+<header class="hero"><h1>{{CUP}} leaders</h1><p id="say"></p></header>
+<main><div class="bar"><h2 id="head"></h2><div class="seg" id="view" role="group" aria-label="What to rank by"></div></div><p class="sm mut" id="note" style="margin-top:8px"></p><div class="grid" id="boards"></div>
+<h2>Best shooters</h2><p class="sm mut" style="margin-top:8px">Share of shots made this season, among players who shoot often enough.</p><div class="grid" id="aim" style="margin-bottom:0"></div></main>
+<footer><p>Players who changed clubs during the season keep their numbers from both, and are shown at their latest one. PIR is the league’s own rating of a player’s game.</p><p><a href="players.html">All {{CUP}} players</a></p><p id="built"></p></footer>
+<script>
+{
+/*LOGO*/
+const D=/*DATA*/null,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),neg=v=>String(v).replace('-','−');
+const club=t=>`${logo(t)}<a class="to" href="team-${t}.html">${esc(D.clubs[t]||t)}</a>`,list=(b,value,under,foot='')=>`<section><h3>${b.name}</h3>${b.rows.length?`<table>${b.rows.map(r=>`<tr class="${r[0]===1?'one':''}"><td>${r[0]}</td><td><a class="to" href="player-${r[1]}.html">${esc(r[2])}</a><small>${under(r)}</small></td><td>${value(r)}</td></tr>`).join('')}</table>`:'<p class="sm mut">Nobody has played enough yet.</p>'}${b.more||foot?`<p class="sm mut">${[b.more?`${b.more} more level with the last one.`:'',foot].filter(Boolean).join(' ')}</p>`:''}</section>`;
+const V={mean:['Per game',`Averages, for players in at least half of their club’s games. ${D.count||0} qualify.`],total:['Season total','Everything added up over the season. Clubs may have played different numbers of games.'],game:['Best game','The highest numbers in a single game this season.']},pl=n=>`${n} game${n===1?'':'s'}`;
+const show=()=>{const v=V[location.hash.slice(1)]?location.hash.slice(1):'mean';$('head').textContent=V[v][0];$('note').textContent=V[v][1];$('view').innerHTML=Object.entries(V).map(([k,x])=>`<button data-v="${k}" aria-pressed="${k===v}">${x[0]}</button>`).join('');
+$('boards').innerHTML=(D.boards[v]||[]).map(b=>list(b,r=>v==='mean'?neg(r[4].toFixed(1)):neg(r[4].toLocaleString('en-GB')),r=>v==='game'?`${club(r[3])} ${r[6]?'v':'at'} ${club(r[5])}, ${r[7].replace(/^R/,'r').replace(' ','\u00a0')}`:`${club(r[3])}, ${pl(r[5])}`)).join('')};
+$('view').addEventListener('click',e=>{const k=e.target.closest('[data-v]')?.dataset.v;if(!k)return;history.replaceState(null,'','#'+k);show();$('view').querySelector(`[data-v=${k}]`).focus()});addEventListener('hashchange',show);show();
+$('aim').innerHTML=D.aim.map(b=>list(b,r=>r[4].toFixed(1)+'%',r=>`${club(r[3])}, ${r[5]} of ${r[6]}`,`At least ${b.least} tries for every game the club has played.`)).join('');
+$('say').textContent=`The top players of the season through ${D.through}.`;
+$('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})}.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague’s public API. Unofficial page.`;
+}
+</script></body></html>

@@ -36,6 +36,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/beat.py` | The forecasts visitors pick against. Picks are kept by `pages/beat.html` in the visitor's browser |
 | `euroleague/players.py` | One page per player, from the numbers of the other pages. The search box is `pages/find.js` |
 | `euroleague/teams.py` | One page per club, from the numbers of the other pages |
+| `euroleague/leaders.py` | The top ten in each stat |
 | `euroleague/homecourt.py` | Numbers behind the home court article |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
@@ -85,5 +86,5 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 - Show times in the visitor's time zone. Round dates in the data are UTC.
 - Write for a fan, not an analyst. Explain a measure in one plain sentence next to the chart.
 - A page with the player search has `<div id="seek"></div>`, loads `players.js` before its own script, and has `/*FIND*/` as the last line of that script.
-- Link a player's name to `player-<id>.html` and a club's to `team-<code>.html`, with `class="to"`, which the build styles on every page with logos. Pages exist only for players and clubs of the current season. `D.codes` on the matchday page turns a club's name into its code.
+- Link a player's name to `player-<id>.html` and a club's to `team-<code>.html`, with `class="to"`, which the build styles on every page with logos. Pages exist only for players and clubs of the current season. `D.codes` on the matchday page turns a club's name into its code. Names in an article become links by themselves.
 - Views worth linking to go in the address, such as `#round-12`.

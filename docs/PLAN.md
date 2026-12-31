@@ -21,6 +21,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 12 | Fantasy picks | Page | Done |
 | 13 | Player pages and search | Pages | Done |
 | 14 | Team pages | Pages | Done |
+| 15 | League leaders | Pages | Done |
 | Q1 to Q9 | Questions worth asking | Articles | All done |
 
 ## 0. Matchday page
@@ -174,7 +175,13 @@ One file per club, such as https://christosvis.github.io/euroleague/team-OLY.htm
 - `team-*.html` files are deleted and written again at every build, for the clubs with a stored game this season.
 - During the playoffs the page keeps the regular-season odds and lists the knockout games. The chances to go further are on the matchday page only.
 - [ ] Look at a club that is in the playoffs, from February 2027 (EuroCup).
-- [ ] Names on the live page, in Beat the model and in articles are not links yet.
+- [x] Names on the live page, in Beat the model and in articles are links too. Articles need nothing extra: `mentions` in `build.py` finds the names in their text.
+
+## 15. League leaders
+
+`leaders.html`, for both competitions: the top ten per game, in total and in one game, and the best shooters. Reached from the matchday page and the lists of players; not in the menu.
+
+- **Data:** `euroleague/leaders.py`, from the same box score lines as the player pages.
 
 ## Questions worth asking
 
