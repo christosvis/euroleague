@@ -78,6 +78,7 @@ Left to do:
 Live at https://christosvis.github.io/euroleague/live.html, and the same for the EuroCup. The visitor's browser reads the feed; the build supplies upcoming games, names and the win-chance model's three numbers (`euroleague/live.py`). How the feed behaves is in [DATA.md](DATA.md#during-a-game).
 
 - **Polite by design:** one request at a time, at least 1.2 seconds apart. The open game is asked for every 30 seconds, other games' scores every minute. Nothing while the tab is hidden, and longer and longer waits when the feed fails.
+- **Main game first:** before anything has loaded, the clock decides which game is probably on, or finished last. That game loads first, then the other scores.
 - **Tested:** by replaying the recording of 30 December 2026, from before the first tip-off to after the last buzzer.
 - [ ] Watch it during a real game, which the replay cannot fully stand in for.
 - [ ] Watch an overtime. None was played that night, so how the scoreboard names it is unknown; the page then relies on the play-by-play.
