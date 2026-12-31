@@ -34,7 +34,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
 | `euroleague/fantasy.py` | Predicted PIR, the picks for each round and their saved record |
 | `euroleague/beat.py` | The forecasts visitors pick against. Picks are kept by `pages/beat.html` in the visitor's browser |
-| `euroleague/ask.py` | Tables and test questions for Ask the data. The lookups are in `pages/ask.js` |
+| `euroleague/ask.py` | Tables and test questions for Ask the data. The lookups are in `pages/ask.js`, and the AI companies in `pages/ai.js` |
 | `euroleague/homecourt.py` | Numbers behind the home court article |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |

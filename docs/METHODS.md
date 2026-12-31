@@ -80,7 +80,8 @@ Repeat it with `uv run python -m euroleague.adjust`.
 ## Ask the data
 
 - **The lookups** are checked against the same sums in pandas, on made-up tables in the tests. On 31 December 2026 the lookups behind 43 of the 50 test questions were also written by hand and compared with answers worked out in Python. All 43 matched in the Euroleague and 42 in the EuroCup, where two players were level.
-- **Claude's own answers** have not been tested yet. That needs a paid key. See item 9 in [PLAN.md](PLAN.md#9-ask-the-data-assistant).
+- **The AI models' own answers** have not been tested yet, for any company. That needs a key. Expect small models to do worse.
+- **The requests** to each company are tested against stand-ins that answer in its format (`tests/ai.js`). On 31 December 2026 the page also reached all eight with a made-up key and showed each refusal. See item 9 in [PLAN.md](PLAN.md#9-ask-the-data-assistant).
 - Six of the 50 questions cannot be answered from the data, and the right answer is to say so.
 
 ## Corrections

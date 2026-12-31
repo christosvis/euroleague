@@ -273,8 +273,14 @@ class T(unittest.TestCase):
         f = d[(d.date >= "2026-11-01") & d.player.isin(["Ana Šarić", "Cy O'Neal"])].points; self.assertEqual(out[1]["rows"], [[f.sum(), f.max(), f.min()]]); f = d[d.points > 27]; self.assertEqual((out[2]["found"], [r[1] for r in out[2]["rows"]]), (len(f), sorted(f.points)[:60]))
         self.assertIn("Bo Li, Bo Lind", out[3]["error"]); self.assertIn("Possible values", out[4]["error"]); self.assertIn("Columns: date", out[5]["error"]); self.assertTrue(all("error" in o for o in out[6:9])); self.assertEqual(out[10]["rows"], [[None]])
         r = rows[2:2 + 1 + 2 * len(lineups.SIDE)]; a = out[9]["rows"][0]; self.assertEqual(a[1:4], [10, 1, round(100 * lineups.margin(r) / lineups.poss(r), 1)]); self.assertAlmostEqual(a[5], (100 * lineups.margin(r) - 100) / lineups.poss(r), 1)
-    def test_ask_page_talks_to_anthropic_only(self):
-        page = (ROOT / "pages" / "ask.html").read_text(encoding="utf-8"); self.assertIn("connect-src https://api.anthropic.com;", page); self.assertEqual(page.count("fetch("), 1); self.assertNotIn("sk-ant-api", page); self.assertLess(page.index("Content-Security-Policy"), page.index("<script"))
+    def test_ask_page_talks_to_the_listed_companies_only(self):
+        page = (ROOT / "pages" / "ask.html").read_text(encoding="utf-8"); ai = (ROOT / "pages" / "ai.js").read_text(encoding="utf-8"); import re
+        allowed = re.search(r"connect-src ([^;]+);", page)[1].split(); self.assertEqual(sorted(allowed), sorted({re.match(r"https://[^/]+", u)[0] for u in re.findall(r"url:'([^']+)'", ai)}))
+        self.assertEqual((page.count("fetch("), ai.count("fetch(")), (0, 1)); self.assertLess(page.index("Content-Security-Policy"), page.index("<script")); self.assertIsNone(re.search(r"sk-ant-api|gsk_\w{20}|AIza\w{20}", page + ai))
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_every_ai_company_in_its_own_format(self):
+        r = subprocess.run(["node", str(ROOT / "tests" / "ai.js")], capture_output=True, text=True); self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr)
     def test_24_teams(self):
         self.assertEqual([n for n, _ in analyse.aims({}, 24)], [6, 12]); self.assertEqual([n for n, _ in analyse.aims({}, 20)], [6, 10])
         T = [f"T{i:02d}" for i in range(24)]; games = [dict(game=i, home=h, away=a, home_pts=80 + T.index(a), away_pts=80 + T.index(h)) for i, (h, a) in enumerate((h, a) for h in T for a in T if h != a and (T.index(h) < 12) == (T.index(a) < 12) or T.index(h) < 12 <= T.index(a))]

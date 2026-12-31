@@ -149,7 +149,7 @@ def away(con, cup, season):
 
 def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8"); court = (ROOT / "pages" / "court.js").read_text(encoding="utf-8")
-    html = html.replace("/*ASK*/", (ROOT / "pages" / "ask.js").read_text(encoding="utf-8")).replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
+    html = html.replace("/*ASK*/", (ROOT / "pages" / "ask.js").read_text(encoding="utf-8")).replace("/*AI*/", (ROOT / "pages" / "ai.js").read_text(encoding="utf-8")).replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
     html = html.replace("<!--TITLE-->", title).replace("{{CUP}}", store.CUPS[cup][1]).replace("</style>", CUPS_CSS + THEME_CSS + "\n</style>", 1)
     for mark in ("/*DATA*/null", "<!--NAV-->"):
