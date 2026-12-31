@@ -10,7 +10,7 @@ def _report(con, season):        # two pages need it, and it takes seconds
     from . import analyse
     return analyse.report(con, season)
 
-def matchday(con, season): return {k: v for k, v in _report(con, season).items() if k != "forecast"}
+def matchday(con, season): return {k: v for k, v in _report(con, season).items() if k not in ("forecast", "coef")}
 
 def beat(con, season):
     from . import beat
@@ -18,7 +18,7 @@ def beat(con, season):
 
 def live(con, season):
     from . import live
-    return live.report(con, season)
+    return live.report(con, season, _report(con, season))
 
 def shots(con, season):
     from . import shotmaps

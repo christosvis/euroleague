@@ -1,9 +1,9 @@
 """Everything the matchday page shows, worked out from the database."""
-import collections, datetime as dt, functools, warnings
+import collections, datetime as dt, functools, json, warnings
 import numpy as np, pandas as pd
+from scipy.special import expit, logit
 from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from . import playoffs, recap, table
 from .store import names, when
@@ -12,6 +12,7 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 SIMS = 10000
 PRIOR = 8.0            # pulls team ratings toward average, worth 8 games
 OVERTIME = .7         # a simulated margin this small stands for a game won in overtime: about one in twenty
+PAST_GAMES = 40        # the in-game win chance starts from past seasons, counted as this many games
 HOME_GAMES = 60        # weight of past seasons when estimating home advantage
 
 # ---------- team ratings and season odds ----------
@@ -86,23 +87,55 @@ def margins(con, season):
     """{game: (times, home margins)} in clock order."""
     return {g: tuple(np.array([(t, h - a) for _, t, _, _, _, h, a in sorted(rows, key=lambda r: (r[1], r[0]))]).T) for g, rows in plays(con, season).items()}
 
-def fit_in_game(ev, games):
-    X, y, grid = [], [], np.arange(0, 2400, 30)
+def learn(X, y, base=0., prior=None, games=PAST_GAMES):
+    """Logistic regression by Newton steps. base is added to the log-odds as it is. prior = (weights, information per game) pulls toward earlier seasons, as if they were this many games."""
+    k = X.shape[1]; w0, H = (np.zeros(k), np.zeros((k, k))) if prior is None else (np.array(prior[0]), games * np.array(prior[1])); w = w0.copy(); R = .1 * np.eye(k)
+    for _ in range(50):
+        p = expit(base + X @ w); step = np.linalg.solve((X * (p * (1 - p))[:, None]).T @ X + R + H, X.T @ (y - p) - R @ w - H @ (w - w0)); w = w + step
+        if np.abs(step).max() < 1e-9: break
+    return w
+
+def moments(ev, games, pre=None):
+    """Every half minute of these games: features, home won, and what the forecast adds. The forecast counts in full at tip-off and fades with the clock."""
+    X, y, base, grid = [], [], [], np.arange(0, 2400, 30)
     for g in games:
-        t, m = ev[g["game"]]; m = m[np.searchsorted(t, grid, side="right") - 1]
-        X.append(feat(m.astype(float), 2400.0 - grid)); y += [g["home_pts"] > g["away_pts"]] * len(grid)
-    return LogisticRegression(C=10, fit_intercept=False, max_iter=500).fit(np.vstack(X), y)
+        if g["game"] not in ev or pre is not None and g["game"] not in pre: continue
+        t, m = ev[g["game"]]; X.append(feat(m[np.searchsorted(t, grid, side="right") - 1].astype(float), 2400.0 - grid)); y += [float(g["home_pts"] > g["away_pts"])] * len(grid)
+        base.append(np.sqrt(1 - grid / 2400) * logit(np.clip(pre[g["game"]], .01, .99)) if pre is not None else np.zeros(len(grid)))
+    return (np.vstack(X), np.array(y), np.concatenate(base)) if X else (np.zeros((0, 3)), np.zeros(0), np.zeros(0))
 
-def in_game(con, season, games):
-    """The model's three numbers, for the live page. They go with feat."""
-    return [round(float(c), 6) for c in fit_in_game(margins(con, season), games).coef_[0]]
+def forecasts(con, season):
+    """{game: home team's chance} from earlier rounds only, for a finished season."""
+    G = [dict(r) for r in con.execute("select * from games where season=? and played=1 order by round,tip", (season,))]; T = sorted({g[s] for g in G for s in ("home", "away")}); ix = {t: i for i, t in enumerate(T)}; h0 = usual_home(con, season); out = {}
+    for n in sorted({g["round"] for g in G})[1:]:
+        now = [g for g in G if g["round"] == n]; start = min(g["tip"] for g in now); model = rate([g for g in G if g["round"] < n and g["tip"] < start], T, h0); out.update({g["game"]: win_prob(*model, ix, g) for g in now})
+    return out
 
-def curves(con, season, games):
-    ev = margins(con, season); model = fit_in_game(ev, games); out = {}
+def information(X, w, base, n):
+    p = expit(base + X @ w); return ((X * (p * (1 - p))[:, None]).T @ X / n).tolist()
+
+def earlier(con, season):
+    """What the three seasons before say about both models: ((weights, information per game), the same). None without their play-by-play. Worked out once and kept, because it takes a while."""
+    past = [r[0] for r in con.execute("select distinct season from events where season between ? and ? order by 1", (season - 3, season - 1))]
+    if not past: return None
+    con.execute("create table if not exists earlier(season int primary key, past text, body text)"); key = json.dumps(past); r = con.execute("select body from earlier where season=? and past=?", (season, key)).fetchone()
+    if not r:
+        A, B = [], []
+        for s in past:
+            ev = margins(con, s); G = [dict(g) for g in con.execute("select * from games where season=? and played=1", (s,))]; A.append(moments(ev, G)); B.append(moments(ev, G, forecasts(con, s)))
+        X, y, _ = (np.concatenate(v) for v in zip(*A)); Z, z, base = (np.concatenate(v) for v in zip(*B)); Z = Z[:, :2]; w, v = learn(X, y), learn(Z, z, base)
+        body = json.dumps([[w.tolist(), information(X, w, 0., len(y) / 80)], [v.tolist(), information(Z, v, base, len(z) / 80)]])
+        with con: con.execute("insert or replace into earlier values(?,?,?)", (season, key, body))
+    else: body = r[0]
+    return json.loads(body)
+
+
+def curves(ev, games, w):
+    out = {}
     for g in games:
         t, m = ev[g["game"]]; end = int(t.max()); won = g["home_pts"] > g["away_pts"]
         move = np.diff(m) != 0; keep = np.r_[True, move] | np.r_[move, True]; t, m = t[keep], m[keep]      # last moment before each score too, so the clock counts
-        p = model.predict_proba(feat(m.astype(float), np.where(t < end, left(t), 0.0)))[:, 1]
+        p = expit(feat(m.astype(float), np.where(t < end, left(t), 0.0)) @ w)
         live = t < end; wp = np.where(live, p if won else 1 - p, 1); i = int(wp.argmin()); behind = np.where(live, -m if won else m, 0)
         pts = [[int(a), round(float(b), 3), int(c)] for a, b, c in zip(t, p, m)]
         if pts[-1][0] < end: pts.append([end, float(won), int(m[-1])])
@@ -175,7 +208,7 @@ def report(con, season):
     if len(full) < 20: raise SystemExit("Not enough games in the database yet. Wait until two or three rounds have been played.")
     name = {}; [name.setdefault(g[s], g[s + "_name"]) for g in games for s in ("home", "away")]
     who = names(con); teams = sorted({g["home"] for g in games if g["phase"] == "RS"}); ix = {t: i for i, t in enumerate(teams)}
-    home0 = usual_home(con, season); cv = curves(con, season, full); sh = shooting(con, season); oc = on_court(con, season)
+    home0 = usual_home(con, season); ev = margins(con, season); before = earlier(con, season) or (None, None); score = learn(*moments(ev, full)[:2], prior=before[0]); cv = curves(ev, full, score); sh = shooting(con, season); oc = on_court(con, season)
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
     rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
@@ -222,4 +255,5 @@ def report(con, season):
         prev = o
     ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)
     if len(ps): print(f"Forecasts this season: {sum(r[0] for r in record)} of {len(ps)} winners picked, error {np.mean((ps - ys) ** 2):.3f} (a coin flip is 0.250)")
-    return dict(season=season, rounds=rounds, goals=goals, forecast=probs)
+    X, y, base = moments(ev, full, probs)
+    return dict(season=season, rounds=rounds, goals=goals, forecast=probs, coef=[round(float(c), 6) for c in score], strong=[round(float(c), 6) for c in learn(X[:, :2], y, base, before[1])] if len(y) else None)
