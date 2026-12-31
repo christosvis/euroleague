@@ -30,6 +30,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/posters.py` | Every shot of four seasons, packed for the poster page |
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
 | `euroleague/lineups.py` | Counts for every five on court, for the lineup explorer |
+| `euroleague/adjust.py` | Player impact, and what each five was up against. Used by lineups and the impact article |
 | `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
 | `euroleague/fantasy.py` | Predicted PIR, the picks for each round and their saved record |
 | `euroleague/beat.py` | The forecasts visitors pick against. Picks are kept by `pages/beat.html` in the visitor's browser |

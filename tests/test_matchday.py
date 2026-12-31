@@ -258,6 +258,18 @@ class T(unittest.TestCase):
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))
+    def test_24_teams(self):
+        self.assertEqual([n for n, _ in analyse.aims({}, 24)], [6, 12]); self.assertEqual([n for n, _ in analyse.aims({}, 20)], [6, 10])
+        T = [f"T{i:02d}" for i in range(24)]; games = [dict(game=i, home=h, away=a, home_pts=80 + T.index(a), away_pts=80 + T.index(h)) for i, (h, a) in enumerate((h, a) for h in T for a in T if h != a and (T.index(h) < 12) == (T.index(a) < 12) or T.index(h) < 12 <= T.index(a))]
+        self.assertEqual(len(games), 24 * 34 // 2); m = analyse.rate(games, T, 3.); o = analyse.odds(games[::2], games[1::2], T, m)              # 11 rivals twice, the other 12 once
+        self.assertAlmostEqual(sum(x["aim"] for x in o.values()), 6); self.assertAlmostEqual(sum(x["also"] for x in o.values()), 12); self.assertGreater(o["T00"]["aim"], .99)
+        self.assertTrue(playoffs.known("E", 2026, {})); self.assertFalse(playoffs.known("E", 2027, {}))         # no chances until the pairings are published
+    def test_lineups_adjusted_for_opponents(self):
+        from euroleague import adjust
+        A, B, C = (frozenset(f"{t}{i}" for i in range(5)) for t in "abc"); L = [(1, 1, A, B, 2400, 20, "A", "B"), (1, 2, B, A, 2400, -14, "B", "A"), (1, 3, A, C, 2400, 5, "A", "C"), (1, 4, C, A, 2400, 1, "C", "A"), (1, 5, B, C, 2400, -12, "B", "C"), (1, 6, C, B, 2400, 18, "C", "B")]
+        who, edge = adjust.impact(L); f = adjust.faced(L, who, edge); self.assertGreater(who["c0"][0], who["b0"][0]); self.assertGreater(edge, 0)
+        self.assertGreater(f["A", 1, A][2], f["A", 3, A][2]); self.assertGreater(f["A", 1, A][2], f["A", 2, A][2])                              # weak opponents, then home court, both make a big win likelier
+        self.assertAlmostEqual(sum(r[2] for r in f.values()), 0); self.assertAlmostEqual(sum(r[3] for r in f.values()), 0)                    # nobody is above average on average
     def test_feed(self):
         from xml.etree import ElementTree
         from euroleague import feed

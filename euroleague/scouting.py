@@ -57,6 +57,19 @@ def closing(con, season):
     for r in e[(e.t >= LATE) & (e.before.abs() <= CLOSE) & e.type.isin(["2FGM", "2FGA", "3FGM", "3FGA"])].itertuples(): who[r.team, r.player][1] += 1
     return who, team, games
 
+PAST = 3               # earlier seasons on a sheet
+
+def earlier(con, season):
+    """{team: [[season, won, lost, difference, its rank, teams, scored, allowed, possessions, shooting, opponents' shooting], ...]}, this season first. All games, playoffs too."""
+    out = collections.defaultdict(list)
+    for (y,) in con.execute("select distinct season from events where season between ? and ? order by 1 desc", (season - PAST, season)).fetchall():
+        teams, _, _ = official(con, y); minutes = {g: t / 60 for g, t in con.execute("select game,max(t) from events where season=? group by 1", (y,))}
+        off, dfn, pace, _, _ = team_rates(teams, minutes); net = off.ppp - dfn.ppp; rank = net.rank(ascending=False, method="min"); won = collections.Counter()
+        for g in con.execute("select * from games where season=? and played=1", (y,)):
+            if g["game"] in minutes: h = g["home_pts"] > g["away_pts"]; won[g["home"], h] += 1; won[g["away"], not h] += 1
+        for t in net.index: out[t].append([y, won[t, True], won[t, False], float(net[t]), int(rank[t]), len(net), float(off.ppp[t]), float(dfn.ppp[t]), float(pace[t]), float(off.efg[t]), float(dfn.efg[t])])
+    return out
+
 def report(con, season):
     maps = shotmaps.report(con, season); teams, players, coach = official(con, season); who = names(con)
     games = [dict(g) for g in con.execute("select * from games where season=? order by tip,game", (season,))]; info = {g["game"]: g for g in games}
@@ -67,7 +80,7 @@ def report(con, season):
     tg = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     swing = {(r["team"], r["player"]): r["v"] for r in analyse.on_off(oc, tg, maps["round"], len(oc))}
     shots = analyse.shooting(con, season).groupby(["team", "player"]).extra.agg(["size", "sum"])
-    who_close, team_close, close_games = closing(con, season); club = players.groupby("player").team.last(); out = {}
+    who_close, team_close, close_games = closing(con, season); club = players.groupby("player").team.last(); out = {}; history = earlier(con, season)
     won = lambda g, t: (g["home_pts"] > g["away_pts"]) == (g["home"] == t)
     for t, _ in maps["teams"]:
         mine = [g for g in games if t in (g["home"], g["away"])]; done = [g for g in mine if g["game"] in set(teams.game)]; nxt = next((g for g in mine if not g["played"]), None)
@@ -80,7 +93,7 @@ def report(con, season):
             squad.append(dict(id=k, n=who[k], gp=int(r.gp), min=r.sec / r.gp / 60, pts=r.pts / r.gp, reb=r.reb / r.gp, ast=r.ast / r.gp, m3=int(r.m3), a3=int(r.a3), recent=int(r.fillna(0).recent),
                 extra=float(extra) if n >= MIN_SHOTS else None, swing=swing.get((t, k))))
         last = sorted(((v, k[1]) for k, v in who_close.items() if k[0] == t and club.get(k[1]) == t), reverse=True)[:5]
-        out[t] = dict(w=sum(won(g, t) for g in done), l=sum(not won(g, t) for g in done), coach=coach.get(t), net=net[t], net_rank=int(net_rank[t]), pace=pace[t], pace_rank=int(pace_rank[t]),
+        out[t] = dict(past=history[t], w=sum(won(g, t) for g in done), l=sum(not won(g, t) for g in done), coach=coach.get(t), net=net[t], net_rank=int(net_rank[t]), pace=pace[t], pace_rank=int(pace_rank[t]),
             off={k: [float(off[k][t]), int(ranks[k][0][t])] for k, _, _ in FACTORS}, dfn={k: [float(dfn[k][t]), int(ranks[k][1][t])] for k, _, _ in FACTORS},
             last=[side(g) | dict(us=g["home_pts"] if g["home"] == t else g["away_pts"], them=g["away_pts"] if g["home"] == t else g["home_pts"]) for g in done[-5:]][::-1], next=nxt and side(nxt), squad=squad,
             close=dict(games=len(close_games[t]), w=sum(won(info[g], t) for g in close_games[t]), min=csec / 60, diff=int(cdiff), who=[dict(n=who[k], min=v[0] / 60, share=v[0] / csec, shots=v[1]) for v, k in last] if csec else []))

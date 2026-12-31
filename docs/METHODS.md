@@ -58,7 +58,24 @@ Repeat it with `uv run python -m euroleague.groups`. It does not look at this se
 |---|---|---|
 | Counts on court | Every play is credited to the ten players on court at that moment, in feed order | Team totals match the official box scores for all 20 teams, both sides. For all 2,380 pairs, the four on/off combinations add up to the team's total. |
 | Luck | 1.96 × the spread of the margin per possession between short stretches ÷ √possessions | Between even and odd games, 596 pairs with 100 minutes differed by less than their luck range 96% of the time (target 95%) |
-| Points difference per 100 possessions | Not adjusted for opponents, teammates or games already decided | Even games barely predict odd games: correlation 0.21 for pairs and 0.27 for single players. Do not rank. |
+| Adjusted | The points difference minus what an average five would have had against the same opponents in the same place. Opponents are judged by their players' adjusted plus-minus from this season and up to three before | Adds up to zero over the league |
+| Each player's own record | The five players' adjusted plus-minus, added up | See below |
+| Points difference per 100 possessions | Not adjusted for anything | Even games barely predict odd games: correlation 0.21 for pairs and 0.27 for single players. Do not rank. |
+
+**Does adjusting help?** Measured on 31 December 2026 in both competitions, 2023-24 to now. Learn from a random half of a season's games and the seasons before, then look at the same players and pairs in the other half, for groups with 100 minutes in both. Four random splits per season. Correlation with the other half, for Euroleague pairs:
+
+| Season | As it happened | Adjusted for opponents and home court | Each player's own record |
+|---|---|---|---|
+| 2023-24 | 0.18 | 0.20 | 0.28 |
+| 2024-25 | 0.17 | 0.18 | 0.31 |
+| 2025-26 | 0.23 | 0.25 | 0.36 |
+| 2026-27 so far | 0.38 | 0.37 | 0.43 |
+
+- Adjusting for opponents moves a number by 1 to 3 points and is never clearly worse, but over half a season schedules even out and the gain is small.
+- The players' own records are the better guide in every season and both competitions, clearly so in most. The page says so next to the number.
+- What is left for a pair after opponents and own records, its "chemistry", hardly lasts: correlation 0.05 to 0.16 between halves. The page does not show it.
+
+Repeat it with `uv run python -m euroleague.adjust`.
 
 ## Corrections
 
@@ -136,7 +153,9 @@ Measured on 30 December 2026. **Does a player's own last season come out near th
 
 The same measure gave 85% for each of the two earlier season pairs. It is 79% for the 52 players who changed club, so it is not only picking up a team's system. The last version is slightly better, but its matches cannot be explained trait by trait.
 
-Steals are the least steady trait (correlation 0.53 between seasons) and count least. The measure knows nothing about height, position, speed or defence away from the ball, and says nothing about quality.
+Steals are the least steady trait (correlation 0.53 between seasons) and count least. **Across competitions** (31 December 2026): since then the page searches the Euroleague and the EuroCup together, about 400 player seasons a year. Of 91 moves from one competition to the other between seasons, the player's own season before is in the top ten 57% of the time and first 19%, where chance gives 2% and under 1%. Scoring everybody against their own competition does slightly better than scoring both together (54%). Inside the EuroCup, 78% are in the top ten this season; it has fewer players who stay, so its figures move more from year to year.
+
+The measure knows nothing about height, position, speed or defence away from the ball, and says nothing about quality.
 
 ## Known shortcuts
 

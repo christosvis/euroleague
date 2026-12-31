@@ -73,7 +73,9 @@ class Bracket:
         E = [t("8F", S(m, g), S(n, h))[0] for m, g, n, h in ((1, "A", 4, "B"), (2, "C", 3, "D"), (2, "D", 3, "C"), (1, "B", 4, "A"), (1, "D", 4, "C"), (2, "A", 3, "B"), (2, "B", 3, "A"), (1, "C", 4, "D"))]
         Q = [t("4F", *E[i:i + 2])[0] for i in range(0, 8, 2)]; F = [t("2F", *Q[i:i + 2])[0] for i in (0, 2)]; return [("quarterfinals", E), ("semifinals", Q), ("finals", F), ("title", t("Final", *F)[:1])]
 
-def known(cup, season, groups): return season >= 2023 if cup == "E" else season >= 2026 and sorted(set(groups.values())) == list("ABCD")
+def known(cup, season, groups):
+    """Whether Bracket plays this season's format. The Euroleague's for 2027-28 is not out: 24 teams, the best six straight to the playoffs, 7th to 12th for the last two places, pairings unknown."""
+    return 2023 <= season < 2027 if cup == "E" else season >= 2026 and sorted(set(groups.values())) == list("ABCD")
 
 def view(cup, season, regular, late, teams, model, groups, level, name, before=None):
     """What the page shows about the knockout rounds. regular and late are the finished regular-season games, and every knockout game that counts, with results known by then."""
