@@ -1,5 +1,6 @@
 """Turns data into pages. To add a page, write pages/<name>.html and a function here, then list it in PAGES."""
 import functools, json, os, pathlib
+from html import escape
 from . import playoffs, store
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -20,6 +21,7 @@ def live(con, season):
     from . import live
     return live.report(con, season, _report(con, season))
 
+@functools.lru_cache(maxsize=2)
 def shots(con, season):
     from . import shotmaps
     return shotmaps.report(con, season)
@@ -32,10 +34,12 @@ def scout(con, season):
     from . import scouting
     return scouting.report(con, season)
 
+@functools.lru_cache(maxsize=2)
 def lineups(con, season):
     from . import lineups
     return lineups.report(con, season)
 
+@functools.lru_cache(maxsize=2)
 def similar(con, season):
     from . import similar
     return similar.report(con, season)
@@ -72,9 +76,12 @@ def clutch(con, season):
     from . import articles
     return articles.clutch(con, season)
 
-def picks(con, season):
+@functools.lru_cache(maxsize=2)
+def _picks(con, season):
     from . import fantasy
     return fantasy.report(con, season)
+
+def picks(con, season): return {k: v for k, v in _picks(con, season).items() if k != "everyone"}       # predictions for all players are for their own pages
 
 def homecourt(con, season):
     from . import homecourt
@@ -103,6 +110,23 @@ ARTICLES = [("eurocup-form.html", "Does EuroCup form carry over?", "article.html
             ("home-court.html", "Is home court worth less this season?", "home-court.html", homecourt, "2026-12-30")]
 LIST = ("articles.html", "Articles", "articles.html")
 
+FIND_CSS = "#seek{position:relative;max-width:420px}#seek label{display:block;font-size:14px;font-weight:600}#seek input{display:block;width:100%;font:600 16px Archivo,Arial,sans-serif;min-height:44px;border:2px solid currentColor;background:transparent;color:inherit;border-radius:4px;padding:0 10px;margin-top:4px}#seek input::placeholder{color:inherit;opacity:.75}#seekl{position:absolute;z-index:8;left:0;right:0;background:var(--bg);color:var(--ink);border-radius:0 0 4px 4px;box-shadow:0 6px 20px rgb(0 0 0/.3)}#seekl a{display:block;padding:8px 12px;min-height:44px;text-decoration:none;color:inherit;border-bottom:1px solid var(--line);line-height:1.4}#seekl a:hover,#seekl a:focus{background:var(--soft)}#seekl span{color:var(--mut);font-size:14px;margin-left:6px}#seeks{font-size:14px;min-height:0}"
+
+def players(con, season, cups, common, logo):
+    """A page for every player of the season, the list of them all, and players.js, which the search box reads."""
+    from . import players as p
+    from .moving import beside
+    out = SITE / store.FOLDER[con.cup]; now = {q: beside(con, q) if q != con.cup else con for q in cups}; now = {q: c for q, c in now.items() if c}; ways = {q: up(con.cup, q) for q in now}
+    names = [[*r, store.CUPS[q][1], ways[q]] for q in sorted(now, key=lambda q: q != con.cup) for r in p.listed(now[q], season)]
+    (out / "players.js").write_text("const PLAYERS=" + json.dumps(names, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/") + ";window.PLAYERS=PLAYERS;", encoding="utf-8")
+    for f in out.glob("player-*.html"): f.unlink()          # someone whose games were removed must not keep a page
+    R = p.report(con, season, shots(con, season), lineups(con, season), similar(con, season), _picks(con, season), _report(con, season)["forecast"])
+    for d in R.values():
+        need = {d["team"], *d["names"]}; write(f"player-{d['id']}.html", "player.html", common | dict(season=season, cup=con.cup, ways=ways) | d, {k: v for k, v in logo.items() if k in need}, d["name"], con.cup, cups, quiet=True)
+    clubs = {}
+    for d in sorted(R.values(), key=lambda d: -sum(g[5] for g in d["log"])): g = [x for x in d["log"] if x[5]]; clubs.setdefault((d["club"], d["team"]), []).append([d["id"], d["name"], round(sum(x[6] for x in g) / len(g), 1)])
+    write("players.html", "players.html", common | dict(count=len(R), clubs=[[t, n, l] for (n, t), l in sorted(clubs.items())]), logo, cup=con.cup, cups=cups); print(f"Built {len(R)} player pages in site/{store.FOLDER[con.cup]}")
+
 # Light or dark: a sun or a moon, whichever the press leads to. Follows the device until someone chooses otherwise, which is remembered in this browser.
 # Going back to the device's own setting clears the choice. It sits in the menu so that it runs before the page is drawn.
 THEME = """<button id="theme" class="theme" type="button"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2.5A10 10 0 1 0 15 21.5A9.8 9.8 0 0 1 15 2.5Z"/></svg></button><script>
@@ -119,7 +143,8 @@ def up(cup, other):
 def nav(current, cup="E", cups=("E",)):
     """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
     here = LIST[0] if current in [a[0] for a in ARTICLES] else dict((p[0], p[4]) for p in INNER).get(current, current)      # inside an article, Articles is marked but still a way back
-    both = [p[0] for p in PAGES + INNER]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
+    if current.startswith("player-"): current = "players.html"          # the switch leads to the other competition's list: few players are in both
+    both = [p[0] for p in PAGES + INNER] + ["players.html"]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
     switch = '<div class="cups" role="group" aria-label="Competition">' + "".join(f'<a href="{url(c, current if current in both or c == "E" else "index.html")}"{" aria-current=true" if c == cup else ""}>{store.CUPS[c][1]}</a>' for c in cups) + "</div>" if len(cups) > 1 else ""
     links = [f'<a href="{url(cup if f in both else "E", f)}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
     return "<nav>" + switch + "".join(links) + THEME + "</nav>"
@@ -142,20 +167,21 @@ def away(con, cup, season):
     from .moving import beside
     o = beside(con, cup); return {k: f"../{up(con.cup, cup)}logos/{v}" for k, v in logos(o, season).items()} if o else {}
 
-def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
+def write(file, template, data, logo={}, title="", cup="E", cups=("E",), quiet=False):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8"); court = (ROOT / "pages" / "court.js").read_text(encoding="utf-8")
     html = html.replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
-    html = html.replace("<!--TITLE-->", title).replace("{{CUP}}", store.CUPS[cup][1]).replace("</style>", CUPS_CSS + THEME_CSS + "\n</style>", 1)
+    if "/*FIND*/" in html: html = html.replace("/*FIND*/", (ROOT / "pages" / "find.js").read_text(encoding="utf-8")).replace("</style>", FIND_CSS + "\n</style>", 1)
+    html = html.replace("<!--TITLE-->", escape(title)).replace("{{CUP}}", store.CUPS[cup][1]).replace("</style>", CUPS_CSS + THEME_CSS + "\n</style>", 1)
     for mark in ("/*DATA*/null", "<!--NAV-->"):
         if html.count(mark) != 1: raise ValueError(f"pages/{template} needs exactly one {mark}")
     body = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda x: round(float(x), 3)).replace("</", "<\\/")
     out = SITE / store.FOLDER[cup] / file; tmp = out.with_suffix(".tmp"); tmp.write_text(html.replace("<!--NAV-->", nav(file, cup, cups)).replace("/*DATA*/null", body), encoding="utf-8"); os.replace(tmp, out)
-    print(f"Built site/{store.FOLDER[cup]}{file}")
+    if not quiet: print(f"Built site/{store.FOLDER[cup]}{file}")
 
 def build(con, season, cups=("E",)):
     """Write every page of con's competition. cups lists the competitions being built, for the switch. Articles are about the Euroleague only."""
-    _report.cache_clear()
+    for f in (_report, _picks, shots, lineups, similar): f.cache_clear()
     logo = logos(con, season); others = {k: v for c in cups if c != con.cup for k, v in away(con, c, season).items()}; common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []; out = SITE / store.FOLDER[con.cup]
     now = con.execute("select phase,round from games where season=? and played=1 order by round desc limit 1", (season,)).fetchone(); late = {n: x[0].lower() + x[1:] if not x.startswith("Final Four") else x for n, x in playoffs.rounds([dict(g) for g in con.execute("select phase,round from games where season=?", (season,))], con.cup, season).items() if not x.startswith("Round")}
@@ -167,6 +193,7 @@ def build(con, season, cups=("E",)):
         write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
     for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), others | logo if file == "similar.html" else logo, cup=con.cup, cups=cups)
     for file, _, template, data, _ in INNER: write(file, template, common | data(con, season), logo, cup=con.cup, cups=cups)
+    players(con, season, cups, common, logo)
     from . import fantasy, feed
     (out / "feed.xml").write_text(feed.write(con, season, _report(con, season)), encoding="utf-8")
     (out / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us

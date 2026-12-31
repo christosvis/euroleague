@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, euroleague/adjust.py, euroleague/lineups.py, euroleague/scouting.py, pages/scout.html, pages/lineups.html, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, euroleague/adjust.py, euroleague/lineups.py, euroleague/scouting.py, pages/scout.html, pages/lineups.html, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html, euroleague/players.py, pages/player.html]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [wintest, similar, articles, fantasy, moving, playoffs, posters, adjust]
+        what: [wintest, similar, articles, fantasy, moving, playoffs, posters, adjust, players]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -44,4 +44,8 @@ jobs:
             site/eurocup/scout.html
             site/eurocup/similar.html
             !site/shots.html
+            !site/player-*.html
+            site/player-P003469.html
+            site/player-P013380.html
+            site/players.js
           retention-days: 3

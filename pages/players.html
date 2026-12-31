@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{{CUP}} players</title>
+<meta name="description" content="Every {{CUP}} player of this season: form, shots, teammates, similar players and the next game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#161616,#f1f1f1);--mut:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dcdcdc,#383838);--org:light-dark(#ff7a2f,#b8480f);--onorg:light-dark(#1a0d04,#fff);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--soft:light-dark(#f4f4f4,#1e1e1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+nav{display:flex;flex-wrap:wrap;gap:0 24px;padding:0 max(16px,calc((100vw - 1200px)/2));font-size:15px}nav a{color:inherit;min-height:44px;display:flex;align-items:center;text-decoration:none}nav a:hover{text-decoration:underline}nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--org)}
+h1,h2{font-stretch:112%;line-height:1.08;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(30px,4vw,48px)}h2{font-size:clamp(22px,2.4vw,28px)}p{margin:0;max-width:68ch}.mut{color:var(--mut)}.sm{font-size:14px}a{color:inherit;text-underline-offset:3px}
+.hero{background:var(--org);color:var(--onorg);padding:24px max(16px,calc((100vw - 1200px)/2)) 28px}:focus-visible{outline:3px solid var(--c1);outline-offset:2px}[hidden]{display:none!important}
+footer{padding:28px max(16px,calc((100vw - 1200px)/2)) 40px;background:var(--soft);font-size:14px;color:var(--mut)}footer p+p{margin-top:8px}
+main{padding:32px max(16px,calc((100vw - 1200px)/2)) 56px;columns:3 300px;column-gap:44px}.club{break-inside:avoid;margin-bottom:32px}.club h2{font-size:20px;margin-bottom:6px}.club a{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center;border-bottom:1px solid var(--line);text-decoration:none}.club a:hover b{text-decoration:underline}.club b{font-weight:600}.club span{color:var(--mut);font-size:14px;white-space:nowrap}.hero p{margin:10px 0 18px}
+</style></head><body>
+<!--NAV-->
+<header class="hero"><h1>{{CUP}} players</h1><p id="say"></p><div id="seek"></div></header><main id="clubs"></main>
+<footer><p>Points per game, for everyone who has played this season. Players who changed clubs are listed at their latest one.</p><p id="built"></p></footer>
+<script src="players.js"></script><script>
+{
+/*LOGO*/
+const D=/*DATA*/null,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+$('say').textContent=`${D.count} players through ${D.through}. Each has a page with every game, their shots, the team with and without them, and who plays like them.`;
+$('clubs').innerHTML=D.clubs.map(([t,n,l])=>`<section class="club" id="team-${t}"><h2>${logo(t)}${esc(n)}</h2>${l.map(p=>`<a href="player-${p[0]}.html"><b>${esc(p[1])}</b><span>${p[2].toFixed(1)}</span></a>`).join('')}</section>`).join('');
+$('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})}.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague’s public API. Unofficial page.`;
+/*FIND*/
+}
+</script></body></html>

@@ -104,12 +104,12 @@ def report(con, season, t=None):
     if not pos or not len(B): return empty
     H, now = history(B, season); S = H[H.season == season].assign(pos=lambda d: d.player.map(pos)); done = {(r.round, r.team, r.player): (r.pir, r.min) for r in B[B.season == season].itertuples()}; loaded = set(B[B.season == season].game)
     # ---------- the next round: made again at every build until it starts ----------
-    ahead = [n for n, (s, _) in W.items() if s > t and n >= FIRST]; coming = None
+    ahead = [n for n, (s, _) in W.items() if s > t and n >= FIRST]; coming = None; everyone = {}
     if ahead:
         n = min(ahead, key=lambda k: W[k][0]); start, games = W[n]
         F = pd.DataFrame([(n, start, a, b, p, *x) for g in games.itertuples() for a, b, h in ((g.home, g.away, 1), (g.away, g.home, 0)) for p, x in now.rows(a, b, h) if (p, a) in club], columns=["round", "tip", "team", "opp", "player", *X])
         if len(F):
-            F["pos"] = F.player.map(pos); F["exp"] = predict(H, F, start)
+            F["pos"] = F.player.map(pos); F["exp"] = predict(H, F, start); everyone = {r.player: round(float(r.exp), 1) for r in F.itertuples()}
             top = pd.concat([F[F.pos == p].sort_values(["exp", "player"], ascending=[False, True]).head(SHOWN) for p, _ in NEED])
             body = [dict(id=r.player, team=r.team, opp=r.opp, home=int(r.home), pos=r.pos, exp=round(r.exp, 1), avg=round(r.avg, 1), last5=round(r.last5, 1), out=int(r.away)) for r in top.itertuples()]
             with con: con.execute("insert or replace into picks values(?,?,?,?,?)", (season, n, start.isoformat(), t.isoformat(), json.dumps(body)))
@@ -129,7 +129,7 @@ def report(con, season, t=None):
     E = pd.concat(errors) if errors else None; picks = [x for r in rounds if r["over"] for x in r["ours"]]; full = [r for r in rounds if r["over"]]
     stats = dict(error=[float(((E[c] - E.pir) ** 2).mean() ** .5) for c in ("exp", "avg")] if E is not None else None, out=float(np.mean([x["min"] == 0 for x in picks])) if picks else None, range=[float(np.percentile([x["pir"] for x in picks], q)) for q in (10, 90)] if picks else None,
         mean=[float(np.mean([r["total"][i] for r in full])) for i in range(3)] if full else None, wins=int(sum(r["total"][0] > r["total"][1] for r in full)), rounds=len(full), real=sum(r["real"] for r in full))
-    return empty | dict(next=coming, rounds=rounds, stats=stats, seasons=int(H.season.nunique()), teams=dict(con.execute("select home,home_name from games where season=?", (season,))))
+    return empty | dict(everyone=everyone, next=coming, rounds=rounds, stats=stats, seasons=int(H.season.nunique()), teams=dict(con.execute("select home,home_name from games where season=?", (season,))))
 
 if __name__ == "__main__":        # used by .github/workflows/past.yml: the same test with every season loaded
     from . import build

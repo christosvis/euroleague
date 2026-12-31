@@ -33,7 +33,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}th{text
 <!--NAV-->
 <header class="hero"><div class="t"><div class="pick"><button id="prev" aria-label="Previous round">←</button><select id="round" aria-label="Round"></select><button id="next" aria-label="Next round">→</button></div><h1 id="head"></h1><p id="lede"></p><p class="sm" id="state"></p></div>
 <div class="c"><svg id="wp" role="img" aria-label="Win probability through the selected game"></svg></div></header>
-<main><section class="band" id="rc"><h2 id="rch"></h2><div id="recap"></div></section>
+<main><section class="band" style="padding-bottom:0"><div id="seek"></div><p class="sm" style="margin-top:8px"><a href="players.html" style="color:inherit;text-underline-offset:3px">All {{CUP}} players</a></p></section><section class="band" id="rc"><h2 id="rch"></h2><div id="recap"></div></section>
 <aside class="band soft art" id="art" hidden><p class="sm mut">Latest article</p><a></a><p></p></aside>
 <section class="band"><h2>Results</h2><p class="mut">Each small chart is the home team's chance of winning. Choose a game to see it large.</p><div class="res" id="res"></div></section>
 <section class="band soft" id="ko" hidden><h2 id="koh"></h2><p class="mut" id="kop"></p><div id="kos"></div><table id="kot"></table></section>
@@ -43,7 +43,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}th{text
 <section class="band" id="gp" hidden><h2>Comparing the groups</h2><p class="mut" style="margin:6px 0 16px">Groups do not meet before the playoffs, so we also look at how each club did in the three seasons before. <span id="gps"></span></p><div class="two"><div style="overflow-x:auto"><table id="gpt"></table></div><div style="overflow-x:auto"><table id="gpw"></table></div></div></section>
 <section class="band soft" id="nx"><h2>Next games</h2><p class="mut" id="rec"></p><div class="next" id="nxt"></div></section>
 <footer class="band sm mut"><p>The thick win-chance line uses only the score, the clock and home court. The thin line starts from our forecast before the game, so it knows which team is stronger. Both are least reliable in the final seconds. Forecasts use results so far and home advantage; they know nothing about injuries or transfers. <span id="rule">Season odds use the official rules for teams level on wins.</span> Shooting excludes free throws and cannot see the defender.</p><p><a href="feed.xml" style="color:inherit">Round recaps as an RSS feed</a>, for feed readers.</p><p id="built"></p></footer></main>
-<script>
+<script src="players.js"></script><script>
 {
 /*LOGO*/
 const D=/*DATA*/null,$=i=>document.getElementById(i),R=D.rounds,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -97,5 +97,6 @@ if(R.at(-1).odds[0].g){$('order').textContent='Each group is in order of project
 if(D.article){const a=$('art');a.hidden=false;const l=a.querySelector('a');l.href=D.article.file;l.textContent=D.article.title;a.lastChild.textContent=D.article.answer}
 $('built').textContent=`Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})} from ${D.games} games.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague's public API. Unofficial page.`;
 route();const ro=new ResizeObserver(drawWp);ro.observe($('wp'));
+/*FIND*/
 }
 </script></body></html>
