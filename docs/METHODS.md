@@ -77,6 +77,14 @@ Repeat it with `uv run python -m euroleague.groups`. It does not look at this se
 
 Repeat it with `uv run python -m euroleague.adjust`.
 
+## Player pages
+
+Nothing new is estimated. Shots, lineups, similar players, predictions and win chances are the numbers of those pages.
+
+- **Places** ("3rd in the Euroleague") are for averages per game, among players in at least half of their club's games. Equal averages share a place. Only the first 20 are shown.
+- **Has not played in the last games** counts the club's games since the player's last minute. The data does not say why.
+- **Checked on 31 December 2026:** games, points and made shots of all 807 pages agree with the box scores, shot totals with the shot map, and predictions and win chances with their pages. `uv run python -m euroleague.players` compares every loaded season with the box scores.
+
 ## Corrections
 
 - **29 December 2026, points above expected.** The model first used the feed's fast-break and second-chance flags. Those are only set on made shots, so the model partly knew the result. Season totals were wrong by up to about 19 points for a player. The flags are no longer used, and a test guards against it.
