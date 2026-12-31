@@ -5,12 +5,13 @@ from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
-from . import recap
+from . import playoffs, recap, table
 from .store import names, when
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 SIMS = 10000
 PRIOR = 8.0            # pulls team ratings toward average, worth 8 games
+OVERTIME = .7         # a simulated margin this small stands for a game won in overtime: about one in twenty
 HOME_GAMES = 60        # weight of past seasons when estimating home advantage
 
 # ---------- team ratings and season odds ----------
@@ -29,28 +30,25 @@ def rate(played, teams, home0):
     return w, A * s2, s2 ** .5
 
 def win_prob(w, cov, sd, ix, g):
-    x = np.zeros(len(w)); x[ix[g["home"]]] = 1; x[ix[g["away"]]] = -1; x[-1] = 1
+    x = np.zeros(len(w)); x[ix[g["home"]]] = 1; x[ix[g["away"]]] = -1; x[-1] = g.get("phase") != "FF"          # the Final Four is in one place
     return float(norm.cdf(x @ w / np.sqrt(sd ** 2 + x @ cov @ x)))
 
 def aims(groups):
     """The two finishing places worth showing: [(places, name)], the main one first. With groups, places count inside the group."""
     return [(4, "top four"), (1, "first")] if groups else [(6, "top six"), (10, "top ten")]
 
-def odds(played, left, teams, model, seed=0, groups={}):
+def odds(played, left, teams, model, seed=0, groups={}, level={}):
     """Chances for the two aims, from playing the rest of the regular season many times. groups is {team: group}, or empty for one table."""
     w, cov, sd = model; rng = np.random.default_rng(seed); k = len(teams); ix = {t: i for i, t in enumerate(teams)}
-    W = np.zeros((SIMS, k)); M = np.zeros((SIMS, k)); now = {t: [0, 0, 0] for t in teams}
-    for g in played:
-        d = g["home_pts"] - g["away_pts"]; a, b = (g["home"], g["away"]) if d > 0 else (g["away"], g["home"])
-        now[a][0] += 1; now[b][1] += 1; now[g["home"]][2] += d; now[g["away"]][2] -= d
-    for t in teams: W[:, ix[t]] = now[t][0]; M[:, ix[t]] = now[t][2]
+    t = table.tally(played, ix, level); W, M = (np.tile(t[x], (SIMS, 1)) for x in "WM"); V, D = (np.tile(t[x].astype(np.float32), (SIMS, 1, 1)) for x in "VD"); B = t["B"] + 0; N = t["N"] + 0
     draw = rng.multivariate_normal(w, cov, SIMS, method="cholesky")       # the default method gives different draws on different machines
     for g in left:
-        h, a = ix[g["home"]], ix[g["away"]]; d = draw[:, h] - draw[:, a] + draw[:, k] + rng.normal(0, sd, SIMS)
-        W[:, h] += d > 0; W[:, a] += d <= 0; M[:, h] += d; M[:, a] -= d
-    score = W * 1e5 + M; place = np.zeros(score.shape, int); (a, _), (b, _) = aims(groups)
-    for x in sorted(set(groups.values())) or [None]: mine = [ix[t] for t in teams if groups.get(t) == x]; place[:, mine] = (-score[:, mine]).argsort(1).argsort(1) + 1
-    return {t: dict(w=now[t][0], l=now[t][1], xw=W[:, ix[t]].mean(), aim=(place[:, ix[t]] <= a).mean(), also=(place[:, ix[t]] <= b).mean()) for t in teams}
+        h, a = ix[g["home"]], ix[g["away"]]; d = draw[:, h] - draw[:, a] + draw[:, k] + rng.normal(0, sd, SIMS); won = d > 0
+        gap = np.where(abs(d) < OVERTIME, 0, np.where(won, np.ceil(d), np.floor(d)))      # a game won in overtime counts as level when ties are broken
+        W[:, h] += won; W[:, a] += ~won; V[:, h, a] += won; V[:, a, h] += ~won; M[:, h] += gap; M[:, a] -= gap; D[:, h, a] += gap; D[:, a, h] -= gap; B[h, a] += 1; B[a, h] += 1; N[[h, a]] += 1
+    place = np.zeros((SIMS, k), int); (a, _), (b, _) = aims(groups)
+    for x in sorted(set(groups.values())) or [None]: m = [ix[c] for c in teams if groups.get(c) == x]; q = np.ix_(m, m); place[:, m] = table.places(W[:, m], V[:, *q], D[:, *q], M[:, m], B[q], N[m], t["P"][m], t["Q"][m])
+    return {c: dict(w=int(t["W"][i]), l=int(t["N"][i] - t["W"][i]), xw=W[:, i].mean(), aim=(place[:, i] <= a).mean(), also=(place[:, i] <= b).mean(), place=place[:, i].mean()) for c, i in ix.items()}
 
 # ---------- play-by-play with a score that can be trusted ----------
 POINTS = {"2FGM": 2, "3FGM": 3, "FTM": 1}
@@ -67,6 +65,14 @@ def plays(con, season):
             p = POINTS.get(typ, 0); h += p * (tm == home); a += p * (tm == away); counted.append((seq, t, typ, tm, pl, h, a))
         if [h, a] != score: print(f"  CHECK: the baskets in game {g} add up to {h}-{a}, not {score[0]}-{score[1]}; using the feed's running score")
         out[g] = counted if [h, a] == score else rows
+    return out
+
+def level(con, season):
+    """{game: score after 40 minutes} of games with overtime."""
+    out = {}
+    for g, rows in plays(con, season).items():
+        over = next((i for i, r in enumerate(rows) if r[1] > 2400), 0)      # in playing order: a late entry can carry the wrong clock
+        if over: out[g] = rows[over - 1][5:]
     return out
 
 # ---------- win probability inside a game ----------
@@ -173,7 +179,8 @@ def report(con, season):
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
     rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
-    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups)]
+    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups)]; even = level(con, season)
+    called = playoffs.rounds(games, con.cup, season); regular = max(g["round"] for g in games if rs(g)); spare = playoffs.unneeded(games, con.cup, season); games = [g for g in games if g["game"] not in spare]
     rounds, prev, record, probs, scored = [], None, [], {}, set()
     numbers = sorted({g["round"] for g in done})
     for n in numbers:
@@ -184,8 +191,8 @@ def report(con, season):
             if g["game"] in probs and g["game"] not in scored:
                 scored.add(g["game"]); won = g["home_pts"] > g["away_pts"]; record.append(((probs[g["game"]] > .5) == won, won, probs[g["game"]]))
         mine = [g for g in games if g["round"] == n]; model = rate(upto, teams, home0)
-        o = odds([g for g in upto if rs(g)], [g for g in games if rs(g) and g["game"] not in past], teams, model, groups=groups)
-        table = [dict(n=name[t], **{k: round(float(v), 3) for k, v in o[t].items()}, **({"up": round(float(o[t]["aim"] - prev[t]["aim"]), 3)} if prev else {}), **({"g": groups[t]} if groups else {})) for t in sorted(teams, key=lambda t: (groups.get(t, ""), -o[t]["xw"], t))]
+        o = odds([g for g in upto if rs(g)], [g for g in games if rs(g) and g["game"] not in past], teams, model, groups=groups, level=even)
+        standing = [dict(n=name[t], **{k: round(float(v), 3) for k, v in o[t].items() if k != "place"}, **({"up": round(float(o[t]["aim"] - prev[t]["aim"]), 3)} if prev else {}), **({"g": groups[t]} if groups else {})) for t in sorted(teams, key=lambda t: (groups.get(t, ""), -round(o[t]["xw"], 6), o[t]["place"], t))]
         res = []
         for g in mine:
             r = dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"])
@@ -199,12 +206,17 @@ def report(con, season):
             if g["home"] in ix and g["away"] in ix: probs[g["game"]] = round(win_prob(*model, ix, g), 3)
         nxt = [dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"], p=probs[g["game"]]) for g in upcoming if not g["played"] and g["game"] in probs]
         s_n, s_all, c_all = sh[sh["round"] == n], sh[sh.game.isin(past)], oc[oc.game.isin(past)]; b = box[box["round"] == n].sort_values(["plus_minus", "seconds"], ascending=False).head(5)
-        rounds.append(dict(n=n, date=tips[len(tips) // 2], phase=mine[0]["phase"], total=len(mine), games=res, odds=table, next=nxt if len(nxt) else [],
+        late = [g if g["game"] in past else g | dict(played=0) for g in games if not rs(g)]; ko = None
+        if any(g["played"] for g in late) or not any(rs(g) and g["game"] not in past for g in games):
+            seen = [g for g in late if g["played"] or g["round"] <= n + 1 and g["home"] in ix and g["away"] in ix]
+            ko = playoffs.view(con.cup, season, [g for g in upto if rs(g)], seen, teams, model, groups, even, name, rounds[-1].get("ko") if rounds else None)
+        few = min(n, regular)
+        rounds.append(dict(n=n, name=called[n], date=tips[len(tips) // 2], phase=mine[0]["phase"], total=len(mine), games=res, odds=standing, next=nxt if len(nxt) else [],
             hot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_n, 6, 5)],
             pm=[label(r, "plus_minus", "seconds", "points") for r in b.to_dict("records")],
-            shot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_all, max(20, 6 * n), 8)],
-            onoff=[label(r, "min", "on", "off", "v") for r in on_off(c_all, tgames[tgames.game.isin(past)], n, 8)],
-            rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record))))
+            shot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_all, max(20, 6 * few), 8)],
+            onoff=[label(r, "min", "on", "off", "v") for r in on_off(c_all, tgames[tgames.game.isin(past)], few, 8)],
+            rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record)), **({"ko": ko} if ko else {})))
         rounds[-1]["recap"] = recap.write(rounds[-1], rounds[-2] if len(rounds) > 1 else None, [(g["tip"], name[g["home"]], name[g["away"]], g["home_pts"], g["away_pts"]) for g in upto], n == numbers[-1], goals[0])
         prev = o
     ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)

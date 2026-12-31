@@ -27,8 +27,10 @@ Live at https://christosvis.github.io/euroleague/. It already covers the "season
 
 Left to do:
 
-- [ ] Check it on the first play-in and playoff rounds. It has only been run on the regular season. Season odds should freeze and playoff series need their own view.
-- [ ] Use the official tie-break rules in the season odds.
+- [x] Use the official tie-break rules in the season odds. See [METHODS.md](METHODS.md#ties-and-playoffs).
+- [x] Playoffs: named rounds, every series, and chances to go further. Tried on the 2025-26 playoffs and on made-up results.
+- [ ] Look at it when the first real rounds arrive: EuroCup eighthfinals from 2 February 2027, Euroleague play-in on 20 April 2027.
+- [ ] Before 2027-28: the Euroleague moves to 24 teams in two conferences, with a new play-in. Update `playoffs.py`, `analyse.aims` and the table.
 
 ## 1. Past seasons in the database
 
@@ -101,7 +103,7 @@ On the matchday page, under the headline, for every round. Built from sentences 
 Left to do:
 
 - [ ] An RSS feed of finished rounds.
-- [ ] Playoff rounds: the recap leaves out records and the top-six race there, and has not been tried on one.
+- [x] Playoff rounds: the recap says where each series stands and who is likeliest to win the title.
 
 ## 8. Beat the model
 
@@ -127,7 +129,7 @@ Live at https://christosvis.github.io/euroleague/eurocup/. The same six pages as
 
 - [x] Load the three seasons before this one, so that similar players and fantasy learn from more games.
 - [x] Then article Q7.
-- [ ] Playoffs: best-of-three series with 16 teams. The pairings had not been found when this was built.
+- [x] Playoffs: best-of-three series with 16 teams, with the pairings from the bylaws.
 - [ ] A fair comparison between groups, which only meet in the playoffs.
 
 ## 12. Fantasy picks

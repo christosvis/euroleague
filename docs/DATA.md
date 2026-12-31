@@ -11,6 +11,7 @@ No login is needed. `E2026` means the Euroleague season starting in 2026; EuroCu
 | `live.euroleague.net/api/Points?...` | Every shot with its position |
 | `live.euroleague.net/api/Boxscore?...` | Players' lines, starters, minutes, plus-minus |
 | `live.euroleague.net/api/Header?...` | Live score, quarter, coaches. Used by the live page. |
+| `api-live.euroleague.net/v2/competitions/E/seasons/E2025/rounds/38/standings` | The official table after a round, tie-breaks included. Used only to test ours. |
 | `api-live.euroleague.net/v3/competitions/E/statistics/players/advanced?seasonMode=Single&seasonCode=E2026&limit=600` | Season stats for players; `teams` works too. Not used yet. |
 
 Both hosts send `access-control-allow-origin: *` (checked December 2026), so a web page can read them straight from the visitor's browser.
@@ -65,3 +66,11 @@ Recorded on 30 December 2026: five Euroleague games, two of them in full, 4,472 
 - **End:** `Quarter` goes empty at 40:00, and `Live` turns false 2 to 4 minutes later. Plays and box scores changed for at most about a minute after that.
 - **`played` in the schedule** turned true about a minute after `Live` went false in four games, and 18 minutes after in one.
 - **Not seen yet:** overtime, a EuroCup game, a postponed or interrupted game.
+
+## Knockout rounds
+
+- **Phases:** `RS`, then `PI`, `PO`, `FF` in the Euroleague and `8F`, `4F`, `2F`, `Final` in the EuroCup. Round numbers simply go on, so game 2 of a series is the next round. The feed calls them "Round 42"; our names come from `playoffs.rounds`.
+- **They appear in the schedule only once the teams are known.** No finished season keeps games that were not needed. Whether they are listed while a series is on is unknown, so they are dropped once a series is over.
+- **`isNeutralVenue`** is not reliable for the Final Four: it was set in one of the last three.
+- **`standingsScore`** is the score after 40 minutes. We work it out from the play-by-play instead, and it matches in all 14 overtime games so far this season.
+- **Clock:** a few entries made after an overtime carry the time 40:00. Read the score at the end of regulation in playing order, not by the clock.

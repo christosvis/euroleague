@@ -6,7 +6,8 @@ Figures below were measured in December 2026, after round 19 of 2026-27.
 |---|---|---|
 | Team ratings | Ridge regression on scoring margins, pulled toward average by 8 games' worth, plus home advantage that starts from the last three seasons | See forecasts |
 | Game forecasts | Rating gap plus home advantage, turned into a chance with a normal curve that includes rating uncertainty | 2022-23 to 2025-26, 1,187 games: error (Brier) 0.201 to 0.222 by season, against 0.223 to 0.241 for a constant home chance. Teams given about 74% won 73%. This season it has picked 106 of 180 winners; always picking the home team gives 97. |
-| Season odds | 10,000 simulations of the remaining regular season. The draws are fixed, so the same games should give the same odds on any computer. Ties are broken by total point difference, not the official rules. | Not tested as a whole; the game forecasts under it are |
+| Season odds | 10,000 simulations of the remaining regular season. The draws are fixed, so the same games should give the same odds on any computer. Teams level on wins are split by the [official rules](#ties-and-playoffs). | The tie-breaks match past official tables; the odds as a whole are not tested, the game forecasts under them are |
+| Playoff chances | 10,000 simulations of the remaining knockout games, with the official pairings, home games and results so far. | [Past playoffs](#ties-and-playoffs) |
 | In-game win chance | Logistic regression on margin, time left and home court, fitted on this season | On unseen games the error is 0.154, against 0.248 for a constant, and stated chances land within 5 points of what happened. Tested against past seasons, [see below](#in-game-win-chances-tested-on-past-seasons). Ignores which team is stronger. |
 | Points above expected | Points minus what an average player gets from the same distance and angle. Players are never judged by a model that saw their own shots. | One half of a season barely predicts the other (correlation 0.20, 82 players). Shot selection is steadier (0.64). Cannot see defenders. |
 | Shot areas | Rim within 1.25 m, short twos within 3 m, mid-range beyond that, corner threes up to 1.475 m out from hoop level, non-corner threes the rest | Totals match the database for all 20 teams, both directions, and all 311 players. On maps, spots under 10 shots (league), 8 (team) or 4 (player) are grey. |
@@ -100,7 +101,7 @@ Steals are the least steady trait (correlation 0.53 between seasons) and count l
 
 - The shot model and the in-game model are fitted on the whole season so far, so past rounds are described with slightly better models than existed then. Forecasts and season odds do not do this.
 - Five-man lineups are not ranked. After 19 rounds only one five had played 60 minutes together.
-- Euroleague season odds assume the 2025-26 format: six teams go to the playoffs and places seven to ten enter the play-in.
+- Euroleague season odds follow the 2026-27 bylaws: six teams go to the playoffs and places seven to ten enter the play-in. The format changes in 2027-28, so `playoffs.known` must be updated then.
 - EuroCup season odds use the [2026-27 format](https://www.eurohoops.net/en/eurocup/1989369/eurocup-draw-sets-the-2026-27-regular-season-groups/): four groups of eight, and the top four of each go on. Places count inside the group.
 - EuroCup groups do not play each other in the regular season, so team ratings and rankings cannot say which group is stronger. This matters for scouting ranks, comparisons of teams from different groups, and the first playoff forecasts.
 
@@ -181,3 +182,22 @@ Results on 30 December 2026, after 195 games:
 - **Forecast on record:** at the usual rate for the remaining 185 games, the season ends between 55.8% and 61.6% (90% range). It is fixed in `SAID` and must not be edited.
 
 The text on the page is chosen from the numbers, so it can change its answer. "Yes" needs less than a 5% chance that any of the seasons would look this bad.
+
+## Ties and playoffs
+
+In `euroleague/table.py` and `euroleague/playoffs.py`. The rules come from articles 18 and 19 of the 2026-27 bylaws of [the Euroleague](https://ftpserver.euroleague.net/general/2026_27_EuroLeague_Bylaws.pdf) and [the EuroCup](https://ftpserver.euroleague.net/general/2026_27_EuroCup_Bylaws.pdf).
+
+**Ties.** Wins in the games between the level teams, then points difference in those games, then points difference, points scored and the sum of points quotients over all games. When a step splits a group only in part, it starts again with the teams still level. Overtime points never count. If the teams have not all met twice, their own games are skipped.
+
+- **Test:** the official tables of nine Euroleague and five EuroCup seasons since 2016-17, plus the EuroCup so far this season: 284 of 286 places match. Total points difference alone, used before, got 58 wrong.
+- **The two that differ** are Berlin and Munich in 2022-23. The official table gives Panathinaikos nine wins that season, but the results give 11. A penalty like that is not in the data, and would need a correction by hand.
+- **In the simulations,** a game won by less than 0.7 points stands for one decided in overtime, about one in twenty.
+- **Not covered:** the special rules for punished teams and for 20-0 defaults.
+
+**Playoffs.** Each simulation draws one strength per team, as the season odds do, and plays the bracket from where it stands. The higher-placed team has the home games the bylaws give it. The Final Four counts as neutral, even when a club from the host city plays in it.
+
+- **Knockout games, forecast before each round:** 123 of 195 winners in nine Euroleague seasons, error 0.228 (home teams won 116; always giving the average home chance scores 0.241). 51 of 76 in five EuroCup seasons, error 0.215 (home teams won 50; 0.225). That is about as good as in the regular season.
+- **The Euroleague bracket** gave the real pairings in all three seasons with this format. The EuroCup format is new, so its bracket has only been checked against the bylaws and made-up results.
+- **The title chances** cannot be judged from three seasons.
+- **Safety check:** if the schedule has a pairing the bracket does not, the build prints a CHECK message and the page shows the series without chances.
+- **EuroCup:** groups do not meet before the eighthfinals, so the first chances cannot tell a strong group from a weak one.
