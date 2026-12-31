@@ -53,6 +53,8 @@ These cut-offs were chosen to keep the list short, not tested against results.
 
 ## In-game win chances, tested on past seasons
 
+The live page uses the same model as Matchday. Its own calculation was compared with this one on seven stored games, four of them with overtime: every chance agreed to within rounding, and every final score matched.
+
 Measured on 30 December 2026: 1,063 games from 2023-24 to 2025-26 and 195 from this season. Error is the Brier score, lower is better. Ranges are 95%, resampling whole games. Repeat it by running the "Check on past seasons" workflow, or `uv run python -m euroleague.wintest 2026` with the past seasons loaded.
 
 | Season scored | Learned from other past seasons | Learned from the same season, unseen games |

@@ -10,7 +10,7 @@ No login is needed. `E2026` means the Euroleague season starting in 2026; EuroCu
 | `live.euroleague.net/api/PlaybyPlay?gamecode=1&seasoncode=E2026` | Every event with the clock and score |
 | `live.euroleague.net/api/Points?...` | Every shot with its position |
 | `live.euroleague.net/api/Boxscore?...` | Players' lines, starters, minutes, plus-minus |
-| `live.euroleague.net/api/Header?...` | Live score, quarter, coaches. Not used yet. |
+| `live.euroleague.net/api/Header?...` | Live score, quarter, coaches. Used by the live page. |
 | `api-live.euroleague.net/v3/competitions/E/statistics/players/advanced?seasonMode=Single&seasonCode=E2026&limit=600` | Season stats for players; `teams` works too. Not used yet. |
 
 Both hosts send `access-control-allow-origin: *` (checked December 2026), so a web page can read them straight from the visitor's browser.
@@ -51,3 +51,17 @@ Common event types: `2FGM` `2FGA` `3FGM` `3FGA` `FTM` `FTA` (made, missed), `AS`
 - Player positions (Guard, Forward, Center) and current clubs come from `/seasons/E2026/people?personType=J`, kept in the `roster` table and fetched at every update. A player's id in the box scores is `P` plus `person.code`. The `picks` table holds the saved fantasy picks, see [METHODS.md](METHODS.md#fantasy-picks).
 - Club logos come from `images.crest` in the schedule and the club lists, asked for at 96 pixels. They are kept in the `logos` table and fetched again only when their address changes.
 - Names are spelled differently from season to season (PJ Dozier, Perry Dozier Jr.). `store.respell` keeps the spelling of the season updated last, which is the current one in the workflow. Match players by code, never by name.
+
+## During a game
+
+Recorded on 30 December 2026: five Euroleague games, two of them in full, 4,472 requests without an error. Browsers may read these addresses directly (`access-control-allow-origin: *`), and replies are cached for 10 to 30 seconds.
+
+- **Before the game** the reply is empty, not JSON. It appears 1 to 7 minutes before the scheduled start, with `Live` true, an empty `Quarter` and 0-0.
+- **Clock:** `Quarter` is `1` to `4` during play and empty in breaks. `RemainingPartialTime` is the time left in the quarter, and can be empty just after a quarter starts. `GameTime` moves in whole minutes, so use it only in breaks.
+- **Delay:** a shot appears 50 to 60 seconds after it was taken in the typical case, and within 90 seconds nine times out of ten.
+- **Score:** baskets counted from the plays, the box score and the scoreboard agree within a few points at any moment, since each arrives at its own time. The score never went backwards.
+- **Plays** are sometimes removed or changed later: 2 and 6 removed out of about 600 per game. They are not always in clock order.
+- **On court:** `IsPlaying` in the box score marks exactly five players per team in all but one of 318 replies.
+- **End:** `Quarter` goes empty at 40:00, and `Live` turns false 2 to 4 minutes later. Plays and box scores changed for at most about a minute after that.
+- **`played` in the schedule** turned true about a minute after `Live` went false in four games, and 18 minutes after in one.
+- **Not seen yet:** overtime, a EuroCup game, a postponed or interrupted game.

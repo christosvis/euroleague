@@ -80,13 +80,19 @@ def margins(con, season):
     """{game: (times, home margins)} in clock order."""
     return {g: tuple(np.array([(t, h - a) for _, t, _, _, _, h, a in sorted(rows, key=lambda r: (r[1], r[0]))]).T) for g, rows in plays(con, season).items()}
 
-def curves(con, season, games):
-    ev = margins(con, season)
+def fit_in_game(ev, games):
     X, y, grid = [], [], np.arange(0, 2400, 30)
     for g in games:
         t, m = ev[g["game"]]; m = m[np.searchsorted(t, grid, side="right") - 1]
         X.append(feat(m.astype(float), 2400.0 - grid)); y += [g["home_pts"] > g["away_pts"]] * len(grid)
-    model = LogisticRegression(C=10, fit_intercept=False, max_iter=500).fit(np.vstack(X), y); out = {}
+    return LogisticRegression(C=10, fit_intercept=False, max_iter=500).fit(np.vstack(X), y)
+
+def in_game(con, season, games):
+    """The model's three numbers, for the live page. They go with feat."""
+    return [round(float(c), 6) for c in fit_in_game(margins(con, season), games).coef_[0]]
+
+def curves(con, season, games):
+    ev = margins(con, season); model = fit_in_game(ev, games); out = {}
     for g in games:
         t, m = ev[g["game"]]; end = int(t.max()); won = g["home_pts"] > g["away_pts"]
         move = np.diff(m) != 0; keep = np.r_[True, move] | np.r_[move, True]; t, m = t[keep], m[keep]      # last moment before each score too, so the clock counts

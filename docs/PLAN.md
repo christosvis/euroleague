@@ -11,7 +11,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 2 | Shot maps | Page | Done |
 | 3 | Opponent scouting sheet | Page | Done |
 | 4 | Lineup explorer | Page | Done |
-| 5 | Live game page | Page | Ready |
+| 5 | Live game page | Page | Done |
 | 6 | Similar player finder | Page | Done |
 | 7 | Automatic round recap | Text | Done |
 | 8 | Beat the model | Game | Owner |
@@ -75,10 +75,13 @@ Left to do:
 
 ## 5. Live game page
 
-- **Shows:** tonight's games with score, win chance and shot map, refreshed while they are played.
-- **How:** in the visitor's browser, straight from the API, which allows it. Export the in-game model's three coefficients to the page. No server needed.
-- **Watch for:** poll one game at a time, at most every 30 seconds, and only while the tab is visible. The `Live` flag exists but has never been watched during a game; do that first and write down what changes.
-- **Done when:** it has been watched through a full live game, including the end, and shows a clear message when nothing is on.
+Live at https://christosvis.github.io/euroleague/live.html, and the same for the EuroCup. The visitor's browser reads the feed; the build supplies upcoming games, names and the win-chance model's three numbers (`euroleague/live.py`). How the feed behaves is in [DATA.md](DATA.md#during-a-game).
+
+- **Polite by design:** one request at a time, at least 1.2 seconds apart. The open game is asked for every 30 seconds, other games' scores every minute. Nothing while the tab is hidden, and longer and longer waits when the feed fails.
+- **Tested:** by replaying the recording of 30 December 2026, from before the first tip-off to after the last buzzer.
+- [ ] Watch it during a real game, which the replay cannot fully stand in for.
+- [ ] Watch an overtime. None was played that night, so how the scoreboard names it is unknown; the page then relies on the play-by-play.
+- [ ] Watch a EuroCup game. The addresses and replies are the same, but none has been recorded.
 
 ## 6. Similar player finder
 
