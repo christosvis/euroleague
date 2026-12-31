@@ -10,10 +10,10 @@ STATS = dict(pir=["Valuation"], pts=["Points"], ast=["Assistances"], reb=["Total
 SKILLS = [("PIR", "pir", None), ("Points", "pts", None), ("Assists", "ast", None), ("Rebounds", "reb", None), ("Steals", "stl", None), ("Turnovers", "to", None), ("Threes, share of shots", "a3", "fga"), ("Threes, share made", "m3", "a3")]
 NAMES = ["PIR", "scoring", "passing", "rebounding", "stealing", "ball security", "how many threes a player takes", "three-point accuracy"]      # the same, inside a sentence
 
-def beside(con):
-    """The EuroCup database next to con's, or None."""
-    p = con.execute("pragma database_list").fetchone()[2]; q = pathlib.Path(p).with_name(store.CUPS["U"][0]) if p else None
-    return store.connect(q, "U") if q and q.exists() else None
+def beside(con, cup="U"):
+    """The other competition's database next to con's, or None."""
+    p = con.execute("pragma database_list").fetchone()[2]; q = pathlib.Path(p).with_name(store.CUPS[cup][0]) if p else None
+    return store.connect(q, cup) if q and q.exists() else None
 
 def lines(con, first, last):
     """One row per player and season: minutes, games, last club and totals."""

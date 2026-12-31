@@ -202,6 +202,7 @@ def on_off(c, team_games, rnd, n):
 
 # ---------- put it together ----------
 def report(con, season):
+    from .groups import UNSURE, across, lean          # it uses rate from here
     games = [dict(r) for r in con.execute("select * from games where season=? order by tip,game", (season,))]
     stored = {r[0] for r in con.execute("select game from raw where season=? group by game having count(*)=3", (season,))}
     done = [g for g in games if g["played"]]; full = [g for g in done if g["game"] in stored]
@@ -212,7 +213,7 @@ def report(con, season):
     tgames = oc.groupby(["team", "game"]).agg(round=("round", "first"), gsec=("gsec", "first"), gd=("gd", "first")).reset_index()
     box = pd.read_sql("select b.*,g.round from box b join games g using(season,game) where season=?", con, params=(season,))
     rs = lambda g: g["phase"] == "RS"; label = lambda r, *k: dict(n=who[r["player"]], t=name[r["team"]], **{x: r[x] for x in k})
-    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups)]; even = level(con, season)
+    groups = dict(con.execute("select team,grp from groups where season=?", (season,))); goals = [n for _, n in aims(groups)]; off = lean(con, season) if groups else {}; even = level(con, season)
     called = playoffs.rounds(games, con.cup, season); regular = max(g["round"] for g in games if rs(g)); spare = playoffs.unneeded(games, con.cup, season); games = [g for g in games if g["game"] not in spare]
     rounds, prev, record, probs, scored = [], None, [], {}, set()
     numbers = sorted({g["round"] for g in done})
@@ -223,7 +224,7 @@ def report(con, season):
         for g in upto:
             if g["game"] in probs and g["game"] not in scored:
                 scored.add(g["game"]); won = g["home_pts"] > g["away_pts"]; record.append(((probs[g["game"]] > .5) == won, won, probs[g["game"]]))
-        mine = [g for g in games if g["round"] == n]; model = rate(upto, teams, home0)
+        mine = [g for g in games if g["round"] == n]; model = rate(upto, teams, home0); wide = across(model, teams, groups, off) if groups else model          # wide compares teams of different groups
         o = odds([g for g in upto if rs(g)], [g for g in games if rs(g) and g["game"] not in past], teams, model, groups=groups, level=even)
         standing = [dict(n=name[t], **{k: round(float(v), 3) for k, v in o[t].items() if k != "place"}, **({"up": round(float(o[t]["aim"] - prev[t]["aim"]), 3)} if prev else {}), **({"g": groups[t]} if groups else {})) for t in sorted(teams, key=lambda t: (groups.get(t, ""), -round(o[t]["xw"], 6), o[t]["place"], t))]
         res = []
@@ -237,23 +238,23 @@ def report(con, season):
         upcoming = [g for g in games if not (g["game"] in past) and g["round"] <= n + 1]
         for g in upcoming:
             if g["game"] in probs and g["round"] <= n and when(g["tip"]).isoformat() <= cut: continue          # its round has started: the forecast made before the round stands
-            if g["home"] in ix and g["away"] in ix: probs[g["game"]] = round(win_prob(*model, ix, g), 3)
+            if g["home"] in ix and g["away"] in ix: probs[g["game"]] = round(win_prob(*wide, ix, g), 3)
         nxt = [dict(h=name[g["home"]], a=name[g["away"]], tip=g["tip"], p=probs[g["game"]]) for g in upcoming if not g["played"] and g["game"] in probs]
         s_n, s_all, c_all = sh[sh["round"] == n], sh[sh.game.isin(past)], oc[oc.game.isin(past)]; b = box[box["round"] == n].sort_values(["plus_minus", "seconds"], ascending=False).head(5)
         late = [g if g["game"] in past else g | dict(played=0) for g in games if not rs(g)]; ko = None
         if any(g["played"] for g in late) or not any(rs(g) and g["game"] not in past for g in games):
             seen = [g for g in late if g["played"] or g["round"] <= n + 1 and g["home"] in ix and g["away"] in ix]
-            ko = playoffs.view(con.cup, season, [g for g in upto if rs(g)], seen, teams, model, groups, even, name, rounds[-1].get("ko") if rounds else None)
+            ko = playoffs.view(con.cup, season, [g for g in upto if rs(g)], seen, teams, wide, groups, even, name, rounds[-1].get("ko") if rounds else None)
         few = min(n, regular)
         rounds.append(dict(n=n, name=called[n], date=tips[len(tips) // 2], phase=mine[0]["phase"], total=len(mine), games=res, odds=standing, next=nxt if len(nxt) else [],
             hot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_n, 6, 5)],
             pm=[label(r, "plus_minus", "seconds", "points") for r in b.to_dict("records")],
             shot=[label(r, "pts", "v") | {"shots": int(r["n"])} for r in shot_table(s_all, max(20, 6 * few), 8)],
             onoff=[label(r, "min", "on", "off", "v") for r in on_off(c_all, tgames[tgames.game.isin(past)], few, 8)],
-            rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record)), **({"ko": ko} if ko else {})))
+            rec=dict(k=len(record), hit=sum(r[0] for r in record), home=sum(r[1] for r in record)), **({"ko": ko} if ko else {}), **({"power": [[name[teams[i]], groups[teams[i]], round(float(wide[0][i] - wide[0][:-1].mean()), 1)] for i in np.argsort(-wide[0][:-1])[:10]]} if groups else {})))
         rounds[-1]["recap"] = recap.write(rounds[-1], rounds[-2] if len(rounds) > 1 else None, [(g["tip"], name[g["home"]], name[g["away"]], g["home_pts"], g["away_pts"]) for g in upto], n == numbers[-1], goals[0])
         prev = o
     ps = np.array([r[2] for r in record]); ys = np.array([r[1] for r in record], float)
     if len(ps): print(f"Forecasts this season: {sum(r[0] for r in record)} of {len(ps)} winners picked, error {np.mean((ps - ys) ** 2):.3f} (a coin flip is 0.250)")
     X, y, base = moments(ev, full, probs)
-    return dict(season=season, rounds=rounds, goals=goals, forecast=probs, coef=[round(float(c), 6) for c in score], strong=[round(float(c), 6) for c in learn(X[:, :2], y, base, before[1])] if len(y) else None)
+    return dict(season=season, rounds=rounds, goals=goals, **({"groups": [[g, round(v, 1), round(1.96 * UNSURE, 1)] for g, v in sorted(off.items())]} if groups else {}), forecast=probs, coef=[round(float(c), 6) for c in score], strong=[round(float(c), 6) for c in learn(X[:, :2], y, base, before[1])] if len(y) else None)

@@ -102,7 +102,7 @@ On the matchday page, under the headline, for every round. Built from sentences 
 
 Left to do:
 
-- [ ] An RSS feed of finished rounds.
+- [x] An RSS feed of finished rounds: `feed.xml`, one per competition. Its links use `SITE` in `euroleague/clock.py`.
 - [x] Playoff rounds: the recap says where each series stands and who is likeliest to win the title.
 
 ## 8. Beat the model
@@ -140,7 +140,7 @@ Live at https://christosvis.github.io/euroleague/eurocup/. The same six pages as
 - [x] Load the three seasons before this one, so that similar players and fantasy learn from more games.
 - [x] Then article Q7.
 - [x] Playoffs: best-of-three series with 16 teams, with the pairings from the bylaws.
-- [ ] A fair comparison between groups, which only meet in the playoffs.
+- [x] A fair comparison between groups, which only meet in the playoffs. See [METHODS.md](METHODS.md#comparing-eurocup-groups).
 
 ## 12. Fantasy picks
 

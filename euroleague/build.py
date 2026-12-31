@@ -110,7 +110,7 @@ THEME = """<button id="theme" class="theme" type="button"><svg class="sun" viewB
 b.addEventListener('click',()=>{const t=now()==='dark'?'light':'dark',same=t===own();if(same)delete r.dataset.theme;else r.dataset.theme=t;show();try{same?localStorage.removeItem('theme'):localStorage.setItem('theme',t)}catch{}})}
 </script>"""
 THEME_CSS = ".theme{margin:0 -10px 0 auto;flex:none;width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:4px;color:inherit;cursor:pointer}.theme:hover{background:var(--soft)}.theme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.theme .moon{fill:currentColor;stroke:none}.theme[data-now=dark] .moon,.theme[data-now=light] .sun{display:none}@media print{.theme{display:none!important}}"
-CUPS_CSS = "nav{column-gap:18px}.cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex-basis:100%;min-height:52px;margin:0 0 -4px}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
+CUPS_CSS = "nav{column-gap:18px}.cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex:1 0 calc(100% - 70px);min-height:52px;margin:0 0 -4px}nav .cups~*{order:2}nav .cups~.theme{order:1;align-self:center}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
 
 def nav(current, cup="E", cups=("E",)):
     """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
@@ -158,7 +158,8 @@ def build(con, season, cups=("E",)):
         write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
     for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo, cup=con.cup, cups=cups)
     for file, _, template, data, _ in INNER: write(file, template, common | data(con, season), logo, cup=con.cup, cups=cups)
-    from . import fantasy
+    from . import fantasy, feed
+    (out / "feed.xml").write_text(feed.write(con, season, _report(con, season)), encoding="utf-8")
     (out / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us
     loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
     (out / "loaded.json").write_text(json.dumps(dict(season=season, built=common["built"], games=loaded)), encoding="utf-8")     # for clock.py

@@ -258,6 +258,19 @@ class T(unittest.TestCase):
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))
+    def test_feed(self):
+        from xml.etree import ElementTree
+        from euroleague import feed
+        game = lambda **k: dict(h="A & B", a="C", tip="2026-10-01T18:00:00Z", hs=80, as_=70, pts=[1], low=.3, swing=1) | k; r = lambda n, games, total: dict(n=n, name=f"Round {n}", games=games, total=total, next=[dict(h="X", a="Y", p=.6)], recap=["A & B <won>.", "Next: X against Y. X are the favourites, with a 60% chance."])
+        x = ElementTree.fromstring(feed.write(store.connect(":memory:"), 2026, dict(rounds=[r(1, [game()], 1), r(2, [game()], 2)])).encode()); items = x.findall(".//item")
+        self.assertEqual([(i.find("title").text, i.find("guid").text) for i in items], [("Round 1: A & B beat C 80-70", "E2026-round-1")])            # round 2 is not over
+        self.assertTrue(items[0].find("link").text.endswith("/euroleague/#round-1"))
+        self.assertEqual(items[0].find("description").text, "<p>A &amp; B &lt;won&gt;.</p>")                                                 # what comes next is left out
+    def test_groups_made_comparable(self):
+        from euroleague import groups
+        G = [dict(home=h, away=a, home_pts=x, away_pts=y) for h, a, x, y in (("A", "B", 90, 80), ("B", "A", 85, 80), ("C", "D", 99, 70), ("D", "C", 70, 71))]; T = list("ABCD"); m = analyse.rate(G, T, 3.); w = groups.across(m, T, dict(A="x", B="x", C="y", D="y"), dict(x=-3., y=3.)); ix = {t: i for i, t in enumerate(T)}
+        p = lambda k, h, a: analyse.win_prob(*k, ix, dict(home=h, away=a)); self.assertAlmostEqual(p(m, "A", "B"), p(w, "A", "B")); self.assertLess(p(w, "A", "C"), p(m, "A", "C"))
+        self.assertEqual(groups.lean(store.connect(":memory:", "U"), 2026), {})
     def test_poster_shots_unpack(self):
         from euroleague import posters
         s = pd.DataFrame(dict(x=[0, -748, 740, 5], y=[0, -155, 940, 1304], value=[2, 3, 3, 3], made=[1, 0, 1, 0])); got = []
