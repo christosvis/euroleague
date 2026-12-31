@@ -186,6 +186,14 @@ class T(unittest.TestCase):
                 n += 1; tip = (t0 + pd.Timedelta(days=7 * r)).isoformat(); con.execute("insert into games values(2030,?,?,'RS',?,?,?,?,?,?,80,75,0,0)", (n, r, int(r < 9), tip, a, b, a, b))
                 if r < 9: con.execute("insert into raw values(2030,?,'Boxscore',?,?)", (n, tip, gzip.compress(json.dumps(dict(Stats=[dict(PlayersStats=[dict(Player_ID=f"P{t}{i}", Team=t, Minutes="20:00" if i else "DNP" if r == 7 else "25:00", Valuation=int(rng.integers(0, 25)) + (bump if r == 8 else 0), IsStarter=1) for i in range(7)]) for t in (a, b)])).encode())))
         con.executemany("insert into roster values(2030,?,?,?,1)", [(f"P{t}{i}", t, ("Guard", "Guard", "Guard", "Forward", "Forward", "Forward", "Center")[i]) for t in "ABCD" for i in range(7)]); return con, t0 + pd.Timedelta(days=61)
+    def test_win_chance_weights(self):
+        rng = np.random.default_rng(0); X = rng.normal(size=(4000, 3)); true = np.array([.6, 1.2, .3]); y = (rng.random(4000) < 1 / (1 + np.exp(-X @ true))).astype(float)
+        w = analyse.learn(X, y); self.assertLess(np.abs(w - true).max(), .15)
+        far = ([0., 0., 0.], np.eye(3).tolist()); self.assertLess(np.abs(analyse.learn(X, y, prior=far, games=1e9)).max(), .01); self.assertLess(np.abs(analyse.learn(X, y, prior=far, games=1e-9) - w).max(), .01)
+        self.assertTrue(np.allclose(analyse.learn(X[:0], y[:0], prior=([1., 2., 3.], np.eye(3).tolist())), [1, 2, 3], atol=.02))          # no games yet: past seasons alone
+        ev = {1: (np.array([0, 100]), np.array([0, 2])), 2: (np.array([0]), np.array([0]))}; G = [dict(game=g, home_pts=80, away_pts=70) for g in (1, 2)]
+        Z, z, base = analyse.moments(ev, G, {1: .8}); self.assertEqual((len(Z), z[0]), (80, 1)); self.assertAlmostEqual(1 / (1 + np.exp(-base[0])), .8)      # the forecast is the chance at tip-off, and a game without one is left out
+        for page in ("matchday", "live"): self.assertIn("D.strong[0]*m/Math.sqrt(l/60+.15)+D.strong[1]*m/40+Math.log(p/(1-p))*Math.sqrt(l/2400)", (build.ROOT / "pages" / f"{page}.html").read_text(encoding="utf-8"))
     def test_games_to_pick(self):
         con, _ = self.league(); d = beat.report(con, 2030, {15: .504, 16: .5, 17: .7349, 99: .9}); last = {g["id"]: g for g in d["games"]}
         self.assertEqual((d["code"], sorted(last), d["names"]), ("E2030", [15, 16, 17], {8: "Round 8", 9: "Round 9"}))
@@ -229,7 +237,7 @@ class T(unittest.TestCase):
     def test_live_page_data(self):
         con = store.connect(":memory:"); t = store.now(); at = lambda d: (t + dt.timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%SZ")
         for g, d, played in ((1, -9, 1), (2, -.1, 0), (3, 5, 0), (4, 60, 0)): con.execute("insert into games(season,game,round,played,tip,home,away,home_name,away_name) values(2026,?,1,?,?,'A','B','Aa','Bb')", (g, played, at(d)))
-        r = live.report(con, 2026); self.assertEqual([g["id"] for g in r["games"]], [2, 3]); self.assertEqual((r["later"], r["coef"], r["code"]), (at(5), None, "E2026"))
+        r = live.report(con, 2026, dict(coef=None, strong=[.6, 1.2], forecast={2: .7})); self.assertEqual([g["id"] for g in r["games"]], [2, 3]); self.assertEqual((r["later"], r["coef"], r["code"]), (at(5), None, "E2026")); self.assertEqual([g.get("p") for g in r["games"]], [.7, None])
         html = (build.ROOT / "pages" / "live.html").read_text(); self.assertIn("a*m/Math.sqrt(left/60+.15)+b*m/40+c*Math.sqrt(left/2400)", html)      # the page repeats analyse.feat by hand
         self.assertTrue(np.allclose(analyse.feat(np.array([7.]), np.array([600.])), [[7 / np.sqrt(10.15), 7 / 40, .5]]))
     def test_moving_up(self):

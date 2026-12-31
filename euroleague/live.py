@@ -1,4 +1,4 @@
-"""The live page: what the browser cannot get from the live feed. Upcoming games, names, and the in-game win-chance model's three numbers.
+"""The live page: what the browser cannot get from the live feed. Upcoming games, names, and the weights of the two in-game win chances.
 Scores, plays and shots are read by the visitor's browser, straight from the API. See pages/live.html."""
 import datetime as dt
 from . import playoffs, store
