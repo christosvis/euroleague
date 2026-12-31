@@ -3,9 +3,8 @@ Each function returns the answer and the sections: words chosen from the numbers
 Most need past seasons with play-by-play. Without them "ready" is False and the article is left out of the list."""
 import collections, functools
 import numpy as np, pandas as pd
-from scipy import sparse
 from scipy.stats import chi2
-from . import analyse, shotmaps, store
+from . import adjust, analyse, shotmaps, store
 
 SEASONS = 3                                   # past seasons an article needs
 SHOT = {"2FGM": 2, "2FGA": 0, "3FGM": 3, "3FGA": 0}
@@ -222,33 +221,15 @@ def fouls(con, season):
         data=dict(gap=g, n=[[len(x) for x in p] for p in parts]))
 
 # ---------- who lifts the others ----------
-PULL, ENOUGH = 16, 1000                       # strength of the pull to average, in games; minutes over all seasons to be listed
-def impact(con, ys):
-    """Adjusted plus-minus: each player's effect on the score per 40 minutes, given everyone else on court. {player: (effect, standard error, minutes)}"""
-    L = []
-    for y in ys:
-        prev = None
-        for g, a, b, _, d, five in analyse.stints(con, y):
-            k = (y, g["game"], frozenset(five[g["home"]]), frozenset(five[g["away"]]))
-            if prev and prev[0] == k: prev[1] += b - a; prev[2] += d
-            else: prev = [k, b - a, d]; L.append(prev)
-    ids = {p: i for i, p in enumerate(sorted({p for k, *_ in L for p in k[2] | k[3]}))}; n = len(ids); r, c, v = [], [], []
-    for i, (k, _, _) in enumerate(L):
-        for five, s in ((k[2], 1), (k[3], -1)):
-            for p in five: r.append(i); c.append(ids[p]); v.append(s)
-        r.append(i); c.append(n); v.append(1)
-    X = sparse.csr_matrix((v, (r, c)), shape=(len(L), n + 1)); s = np.array([max(x[1], 1) for x in L]) / 2400; d = np.array([x[2] for x in L], float)
-    C = np.linalg.inv((X.T @ sparse.diags(s) @ X).toarray() + np.diag([float(PULL)] * n + [1e-6])); w = C @ (X.T @ d); s2 = ((d - s * (X @ w)) ** 2).sum() / s.sum(); m = np.asarray(abs(X).T @ s).ravel() * 40
-    return {p: (float(w[i]), float((C[i, i] * s2) ** .5), float(m[i])) for p, i in ids.items()}
-
+ENOUGH = 1000                                 # minutes over all seasons to be listed
 def lift(con, season):
     ys = seasons(con, season)
     if len(ys) <= SEASONS or ys[-1] != season: return missing(season)
-    who = store.names(con); I = impact(con, ys); club = {}
+    who = store.names(con); I = adjust.impact(adjust.stretches(con, ys))[0]; club = {}
     for p, t in con.execute("select b.player,b.team from box b join games g using(season,game) where season=? and seconds>0 order by g.tip", (season,)): club[p] = t
     rows = sorted(((*I[p], p) for p in club if p in I and I[p][2] >= ENOUGH), reverse=True)
     if len(rows) < 20: return missing(season)
-    sure = [x for x in rows if x[0] - 1.96 * x[1] > 0]; luck = .025 * len(rows); alone = {y: impact(con, [y]) for y in ys}; pairs = [(alone[a][p][0], alone[b][p][0]) for a, b in zip(ys, ys[1:]) for p in alone[a] if p in alone[b] and min(alone[a][p][2], alone[b][p][2]) >= 250]; c = corr(*zip(*pairs))
+    sure = [x for x in rows if x[0] - 1.96 * x[1] > 0]; luck = .025 * len(rows); alone = {y: adjust.impact(adjust.stretches(con, [y]))[0] for y in ys}; pairs = [(alone[a][p][0], alone[b][p][0]) for a, b in zip(ys, ys[1:]) for p in alone[a] if p in alone[b] and min(alone[a][p][2], alone[b][p][2]) >= 250]; c = corr(*zip(*pairs))
     lead = [who.get(x[3], x[3]) for x in sure[:3]]; named = lead[0] if len(lead) == 1 else ", ".join(lead[:-1]) + " and " + lead[-1] if lead else ""
     return dict(season=season, ready=True, answer=(f"Only a few stand out from the noise. Of {len(rows)} regular players, we can say with some confidence that {word(len(sure))} {'makes' if len(sure) == 1 else 'make'} their team better: {named}" + (" lead the list." if len(sure) > 1 else ".") if len(sure) > luck * 1.5 else f"The data cannot say. Of {len(rows)} regular players, no more stand out than luck would produce."), sections=[
         dict(chart=dict(kind="dots", title="Points a player adds per 40 minutes, given everyone else on court", sub=f"The top twelve of {len(rows)} players with at least {ENOUGH:,} minutes in {word(len(ys))} seasons. Zero is an average player. Grey bars show the likely range.", unit="sign1", zero=True, rows=[dict(t=who.get(p, p), v=v, r=[v - 1.96 * e, v + 1.96 * e], team=club[p], on=v - 1.96 * e > 0, note=f"{m:,.0f} min") for v, e, m, p in rows[:12]]),
