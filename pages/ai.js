@@ -36,12 +36,14 @@ return{add:[mine],calls:t.map(x=>({id:x.id,name:x.function?.name,...args(x.funct
 back:done=>done.map(d=>({role:'tool',tool_call_id:d.id,content:d.text}))}};
 const wait=(ms,signal)=>new Promise((ok,no)=>{const t=setTimeout(ok,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);no(new DOMException('','AbortError'))},{once:true})});
 const said=d=>{const e=Array.isArray(d)?d[0]:d,x=e?.error?.message||e?.message||e?.error||e?.detail;return typeof x==='string'?x.slice(0,300):''};
+// Browsers may not read the retry-after header of most companies, but Groq and Google also write the wait in the message: "try again in 7m12.5s", "retry in 23.4s".
+const pause=(r,it)=>{const h=+r.headers.get('retry-after');if(h)return h;const m=/(?:try again|retry) in ((?:[\d.]+(?:ms|h|m|s)\s*)+)/i.exec(it);return m?[...m[1].matchAll(/([\d.]+)(ms|h|m|s)/g)].reduce((t,[,n,u])=>t+n*{ms:.001,s:1,m:60,h:3600}[u],0)+.5:0};
 const WHY=c=>({401:`${c.by} did not accept this key. Check it, or make a new one.`,402:`${c.by} says this key’s account has a billing problem or no credit left.`,403:'This key is not allowed to do this.',404:'This key cannot use the chosen model. Choose another one.',413:'This was too long for the model or for your plan. Start over, or choose another model.',429:'Too many questions at once, or the key has reached its limit. Wait a minute and try again.'});
-const call=async(c,key,path,body,signal,slow,more={})=>{for(let k=0;;k++){let r;try{r=await fetch(c.url+path,{method:body?'POST':'GET',signal,referrerPolicy:'no-referrer',credentials:'omit',headers:{...(body?{'content-type':'application/json'}:{}),...KIND[c.kind].head(key),...more},...(body?{body:JSON.stringify(body)}:{})})}catch(e){if(e.name==='AbortError')throw e;throw fail(`Could not reach ${c.by}. Check your connection.`)}
+const call=async(c,key,path,body,signal,slow,more={})=>{for(let k=0;;k++){let r;try{r=await fetch(c.url+path,{method:body?'POST':'GET',signal,referrerPolicy:'no-referrer',credentials:'omit',headers:{...(body?{'content-type':'application/json'}:{}),...KIND[c.kind].head(key),...more},...(body?{body:JSON.stringify(body)}:{})})}catch(e){if(e.name==='AbortError')throw e;throw fail(`Could not reach ${c.by}. Check your connection.`,{code:0})}
 const d=await r.json().catch(()=>null);if(r.ok&&d&&!d.error)return d;
 const it=said(d),code=r.ok?+d?.error?.code||500:/api.key/i.test(it)&&r.status===400?401:r.status===401&&/scope|permission/i.test(it)?403:r.status;                   // Google and xAI answer 400 to a wrong key
 if(body&&code===400&&/tool_use_failed|failed to call a function/i.test(JSON.stringify(d))&&k<2)continue;                    // Groq: the model wrote a broken lookup
-if(body&&(code===429&&!/quota|billing|credit/i.test(it)||code>=500)&&k<3){const s=Math.min(60,+r.headers.get('retry-after')||4*(k+1));slow?.(s);await wait(s*1000,signal);continue}
+if(body&&(code===429&&!/quota|billing|credit/i.test(it)||code>=500)&&k<(code===429?6:3)&&!(pause(r,it)>90)){const s=pause(r,it)||Math.min(60,4*2**k);slow?.(s);await wait(s*1000,signal);continue}
 throw fail((WHY(c)[code]||(code>=500?`${c.by} had a problem. Try again in a moment.`:`${c.by} turned the question down.`))+(it&&code!==401&&code<500?` It says: ${it}`:''),{code})}};
 // Models this key can use, the suggested one first. Asking costs nothing, and shows at once if the key is wrong.
 const NOT=/embed|whisper|tts|audio|image|live|realtime|transcri|moderation|ocr|speech|orpheus|guard|veo|imagen|lyria|video|imagine|voice|banana|computer-use|robotics|deep-research|search|codex|cyber|instruct|:batch|multi-agent|aqa/i;
@@ -60,4 +62,4 @@ log.push(...r.add);return{text,looked,...spent}}
 throw fail('This took too many lookups. Try a narrower question.',{cost,tokens})};
 // Whose key is this? Stops a key from being sent to the wrong company.
 const owner=key=>Object.keys(LIST).find(k=>LIST[k].looks?.test(key));
-return{LIST,ask,models,owner}})();
+return{LIST,ask,models,owner,pause}})();

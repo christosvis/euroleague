@@ -20,6 +20,8 @@ script=[J({error:{message:'Invalid API key'}},401)];await assert.rejects(go([],'
 script=[J({error:{message:'slow down'}},429,{'retry-after':'0.01'}),say[c.kind]('Later.')];assert.equal((await go([],'x')).text,'Later.')}
 script=[J([{error:{code:400,message:'Please pass a valid API key'}}],400)];await assert.rejects(AI.models(AI.LIST.gemini,'k'),e=>e.code===401);
 script=[J({data:[{id:'models/gemini-4-neon'},{id:'models/gemini-4-hydrogen'},{id:'models/gemini-3.8-flash-tts'},{id:'models/embed-1'}]})];assert.deepEqual(await AI.models(AI.LIST.gemini,'k'),['gemini-4-hydrogen','gemini-4-neon']);
+script=[J({error:{message:'Rate limit reached on requests per day. Please try again in 14m24s.'}},429)];await assert.rejects(AI.ask({c:AI.LIST.groq,key:'k',model:'m',log:[],q:'x',brief:'',tools,look}),e=>e.code===429&&/per day/.test(e.message));
 script=[J({error:{code:'tool_use_failed',message:'Failed to call a function'}},400),say.chat('Fine.')];assert.equal((await AI.ask({c:AI.LIST.groq,key:'k',model:'m',log:[],q:'x',brief:'',tools,look})).text,'Fine.');
+for(const[t,n]of[['Please try again in 7.66s. Need more?',8.16],['Please try again in 1h2m3s.',3723.5],['Please retry in 23.4s.',23.9],['try again in 250ms',.75],['Slow down',0]])assert.ok(Math.abs(AI.pause(new Response(''),t)-n)<1e-6,t);
 for(const[k,o]of[['sk-ant-abc','claude'],['sk-or-abc','openrouter'],['sk-proj-abc','openai'],['gsk_abc','groq'],['AIzaabc','gemini'],['xai-abc','xai'],['sk-abc',undefined]])assert.equal(AI.owner(k),o);
 console.log('ok')})().catch(e=>{console.error(e);process.exit(1)});
