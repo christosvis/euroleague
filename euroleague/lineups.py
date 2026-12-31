@@ -1,7 +1,7 @@
 """What happened with every five on court, packed so the browser can answer "with him, without him"."""
 import collections, gzip, json
 import pandas as pd
-from . import analyse, shotmaps
+from . import adjust, analyse, shotmaps
 from .store import QUARTERS, names
 
 LEAST = 100       # minutes before a group is judged
@@ -44,7 +44,7 @@ def margin(r):
     return pts(r[1:1 + k]) - pts(r[1 + k:])
 
 def report(con, season):
-    rows = tally(con, season); who = names(con); name = {}
+    rows = tally(con, season); against = adjust.report(con, season); who = names(con); name = {}
     for g in con.execute("select home,away,home_name,away_name from games where season=?", (season,)): name[g["home"]] = g["home_name"]; name[g["away"]] = g["away_name"]
     # How far luck moves a margin: its spread per possession between short stretches, home and away counted once each.
     noise = (sum(margin(r) ** 2 for r in rows.values()) / sum(poss(r) for r in rows.values())) ** .5
@@ -53,6 +53,6 @@ def report(con, season):
         for p in five: sec[t, p] += r[0]
         games[t].setdefault(g, len(games[t]))
     squad = {t: sorted((p for q, p in sec if q == t), key=lambda p: (-sec[t, p], p)) for t in teams}; bit = {(t, p): 1 << i for t in teams for i, p in enumerate(squad[t])}
-    for (t, g, five), r in rows.items(): teams[t] += [games[t][g], sum(bit[t, p] for p in five), *r]
-    return dict(season=season, round=con.execute("select max(round) from games where season=? and played=1", (season,)).fetchone()[0], least=LEAST, noise=noise, zones=[z[0] for z in shotmaps.ZONES], wide=3 + 2 * len(SIDE),
+    for (t, g, five), r in rows.items(): teams[t] += [games[t][g], sum(bit[t, p] for p in five), *r, *(round(100 * x) for x in against.get((t, g, five), (0, 0, 0, 0))[2:])]
+    return dict(season=season, round=con.execute("select max(round) from games where season=? and played=1", (season,)).fetchone()[0], least=LEAST, noise=noise, zones=[z[0] for z in shotmaps.ZONES], seasons=len(adjust.before(con, season)), wide=5 + 2 * len(SIDE),
         teams=[[t, name[t], [[p, who[p]] for p in squad[t]], v] for t, v in teams.items()])

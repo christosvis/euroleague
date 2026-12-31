@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, euroleague/adjust.py, euroleague/lineups.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, euroleague/adjust.py, euroleague/lineups.py, euroleague/scouting.py, pages/scout.html, pages/lineups.html, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html]
 permissions:
   contents: read
 jobs:
@@ -41,7 +41,7 @@ jobs:
             site/eurocup/index.html
             site/eurocup/posters.html
             site/eurocup/lineups.html
+            site/eurocup/scout.html
             site/eurocup/similar.html
-            !site/scout.html
             !site/shots.html
           retention-days: 3
