@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [wintest, similar, articles, fantasy, moving]
+        what: [wintest, similar, articles, fantasy, moving, playoffs]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -29,15 +29,16 @@ jobs:
           path: eurocup.db
           key: eurocup-db-read-only
           restore-keys: eurocup-db-
-      - run: uv run --locked python -m euroleague.${{ matrix.what }} 2026
+      - run: uv run --locked python -m euroleague.${{ matrix.what }} ${{ matrix.what == 'playoffs' && 2025 || 2026 }}
       - if: matrix.what != 'wintest'        # the page needs every season, so build it here to look at before merging
-        run: uv run --locked update.py --no-download
+        run: uv run --locked update.py --no-download --season ${{ matrix.what == 'playoffs' && 2025 || 2026 }}      # the playoffs are tried on a season that had them
       - if: matrix.what != 'wintest'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.what }}-pages
           path: |
             site/*.html
+            site/eurocup/index.html
             !site/scout.html
             !site/shots.html
             !site/lineups.html

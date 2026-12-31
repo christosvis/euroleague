@@ -21,6 +21,8 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `update.py` | The one command. Downloads, then builds. |
 | `euroleague/store.py` | API requests, parsing, checks, SQLite schema |
 | `euroleague/analyse.py` | Models and numbers for the matchday page |
+| `euroleague/table.py` | The official order of teams level on wins |
+| `euroleague/playoffs.py` | Names of the knockout rounds, the series, the bracket and the chances in it |
 | `euroleague/recap.py` | The written recap of each round, from the matchday numbers |
 | `euroleague/shotmaps.py` | Shot areas and the packed shots for the shot maps page |
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |

@@ -64,6 +64,6 @@ $('team').innerHTML=D.teams.map((t,i)=>`<option value="${i}">${esc(t[1])}</optio
 $('team').addEventListener('change',e=>go('team-'+D.teams[e.target.value][0]));$('games').addEventListener('change',e=>{st.games=e.target.value;if(st.on.length+st.off.length)go(addr(st.on,st.off));else draw()});$('clear').addEventListener('click',()=>go('team-'+D.teams[st.t][0]));
 $('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,k=b.dataset.k,was=st[k].includes(i),on=st.on.filter(x=>x!==i),off=st.off.filter(x=>x!==i);if(!was)(k==='on'?on:off).push(i);go(addr(on,off));addEventListener('hashchange',()=>document.querySelector(`[data-i="${i}"][data-k="${k}"]`)?.focus({preventScroll:true}),{once:true})});
 $('out').addEventListener('click',e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(g){go(g);scrollTo({top:0})}});addEventListener('hashchange',route);
-$('built').textContent=`Through round ${D.round}. Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})} from ${D.games} games.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague’s public API. Unofficial page.`;route();
+$('built').textContent=`Through ${D.through}. Updated ${new Date(D.built).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})} from ${D.games} games.${D.missing?` ${D.missing} finished games are still missing stats.`:''} Data: Euroleague’s public API. Unofficial page.`;route();
 }
 </script></body></html>

@@ -1,6 +1,6 @@
 """Turns data into pages. To add a page, write pages/<name>.html and a function here, then list it in PAGES."""
 import json, os, pathlib
-from . import store
+from . import playoffs, store
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -134,6 +134,8 @@ def build(con, season, cups=("E",)):
     """Write every page of con's competition. cups lists the competitions being built, for the switch. Articles are about the Euroleague only."""
     logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []; out = SITE / store.FOLDER[con.cup]
+    now = con.execute("select phase,round from games where season=? and played=1 order by round desc limit 1", (season,)).fetchone(); late = {n: x[0].lower() + x[1:] if not x.startswith("Final Four") else x for n, x in playoffs.rounds([dict(g) for g in con.execute("select phase,round from games where season=?", (season,))], con.cup, season).items() if not x.startswith("Round")}
+    common |= dict(through=f"the {playoffs.AFTER[now['phase']]}" if now and now["phase"] in playoffs.NAMES else f"round {now['round'] if now else 0}", late=late)       # how other pages say how far the data goes
     if con.cup == "E":
         for file, title, template, data, day in ARTICLES:
             d = data(con, season); write(file, template, common | d, logo, title, cups=cups)

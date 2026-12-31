@@ -2,7 +2,7 @@
 import datetime as dt, gzip, io, json, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, live, moving, recap, scouting, shotmaps, similar, store, wintest
+from euroleague import analyse, articles, build, clock, fantasy, homecourt, lineups, live, moving, playoffs, recap, scouting, shotmaps, similar, store, table, wintest
 
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
@@ -253,4 +253,44 @@ class T(unittest.TestCase):
     def test_odds_add_up(self):
         teams = [f"T{i}" for i in range(12)]; G = [dict(home=a, away=b, home_pts=80 + 11 - i, away_pts=80, game=i) for i, a in enumerate(teams) for b in teams if a != b]
         m = analyse.rate(G, teams, 3.5); o = analyse.odds(G[:66], G[66:], teams, m); self.assertAlmostEqual(sum(v["aim"] for v in o.values()), 6); self.assertAlmostEqual(sum(v["xw"] for v in o.values()), len(G)); self.assertGreater(m[0][0], m[0][11])
+
+    def test_official_tie_breaks(self):
+        n = iter(range(1, 99)); g = lambda h, a, x, y: dict(game=next(n), home=h, away=a, home_pts=x, away_pts=y)
+        two = [g("A", "B", 80, 70), g("B", "A", 85, 80), g("A", "C", 60, 90), g("C", "A", 70, 75), g("B", "C", 99, 60), g("C", "B", 90, 80)]            # everyone 2-2: meetings are level, so points among them decide
+        self.assertEqual(table.final(two, list("ABC")), {"B": 1, "C": 2, "A": 3})
+        self.assertEqual(table.final(two[:2], list("AB")), {"A": 1, "B": 2})
+        self.assertEqual(table.final(two[:2], list("AB"), {1: (70, 70)}), {"B": 1, "A": 2})                                                            # overtime points do not count
+        three = [g(h, a, *((90, 80) if (h, a) in {("A", "B"), ("A", "C"), ("B", "A"), ("C", "A"), ("B", "C"), ("B", "D"), ("C", "D"), ("D", "A"), ("D", "B")} else (80, 90) if (h, a) in {("C", "B")} else (90, 60))) for h in "ABCD" for a in "ABCD" if h != a]
+        p = table.final(three, list("ABCD")); self.assertEqual(sorted(p.values()), [1, 2, 3, 4])
+        early = [g("A", "B", 80, 70), g("A", "C", 60, 90), g("B", "C", 90, 50)]; self.assertEqual(table.final(early, list("ABC")), {"B": 1, "C": 2, "A": 3})      # met once: points in all games decide
+
+    def finished(self, cup):
+        """A made-up regular season where the first team is best, the second next, and so on."""
+        teams = [f"T{i:02d}" for i in range(20 if cup == "E" else 32)]; groups = {} if cup == "E" else {t: "ABCD"[i % 4] for i, t in enumerate(teams)}
+        G = [dict(game=i, round=1, phase="RS", tip="2027-01-01T00:00:00Z", played=1, home=a, away=b, home_pts=80 + (a < b) * 9, away_pts=84) for i, (a, b) in enumerate((a, b) for a in teams for b in teams if a != b and groups.get(a) == groups.get(b))]
+        return teams, groups, G, analyse.rate(G, teams, 3.5)
+
+    def test_playoff_bracket(self):
+        for cup, first in (("E", {("PI", "T06", "T07"), ("PI", "T08", "T09"), ("PO", "T03", "T04"), ("PO", "T02", "T05")}), ("U", {("8F", *p) for p in (("T00", "T13"), ("T06", "T11"), ("T07", "T10"), ("T01", "T12"), ("T03", "T14"), ("T04", "T09"), ("T05", "T08"), ("T02", "T15"))})):
+            teams, groups, G, m = self.finished(cup); late = []; name = {t: t for t in teams}; code = 1000; look = lambda: playoffs.view(cup, 2026, G, late, teams, m, groups, {}, name)
+            b = playoffs.Bracket(cup, 2026, G, [], teams, m, groups, {}); b.play(); self.assertEqual({(p["phase"], p["a"], p["b"]) for p in b.pairs}, first)
+            self.assertAlmostEqual(sum(o["reach"][-1] for o in look()["odds"]), 1, 2); self.assertEqual([round(sum(o["reach"][i] for o in look()["odds"])) for i in range(3)], [8, 4, 2])
+            for k in range(60):                    # play it to the end, the better team always winning
+                b = playoffs.Bracket(cup, 2026, G, playoffs.series(late, cup, 2026), teams, m, groups, {}); b.play(); over = {frozenset((s["a"], s["b"])) for s in playoffs.series(late, cup, 2026) if s["over"]}
+                p = next((p for p in b.pairs if frozenset((p["a"], p["b"])) not in over), None)
+                if not p: break
+                code += 1; late.append(dict(game=code, round=50, phase=p["phase"], tip=f"2027-05-01T{code}", played=1, home=p["a"], away=p["b"], home_pts=70 + 9 * (p["a"] < p["b"]), away_pts=75))
+            v = look(); self.assertEqual((v["odds"][0]["n"], v["odds"][0]["reach"]), ("T00", [1, 1, 1, 1])); self.assertEqual(len(late), 3 + 4 * 3 + 3 if cup == "E" else 30)
+            self.assertEqual(playoffs.unneeded(late + [dict(late[-1], game=9999, played=0)], cup, 2026), {9999})
+            wrong = [dict(late[0], home="T00", away="T01")]; self.assertIsNone(playoffs.view(cup, 2026, G, wrong, teams, m, groups, {}, name)["odds"])          # not in the bracket: show the series, no chances
+
+    def test_playoff_words(self):
+        self.assertEqual(playoffs.rounds([dict(phase=p, round=r) for p, r in (("RS", 38), ("PI", 39), ("PI", 40), ("PO", 41), ("PO", 42), ("FF", 46), ("FF", 47))], "E", 2026), {38: "Round 38", 39: "Play-in", 40: "Last play-in game", 41: "Playoffs, game 1", 42: "Playoffs, game 2", 46: "Final Four semifinals", 47: "Final"})
+        self.assertEqual([playoffs.label("U", y, "8F", 1) for y in (2025, 2026)], ["Eighthfinals", "Eighthfinals, game 1"])
+        s = lambda a, b, x, y, over: dict(a=a, b=b, s=[x, y], over=over); game = lambda h, a, x, y, p: dict(h=h, a=a, hs=x, as_=y, p=p, end=2400, pts=[[0, .5, 0]], low=.4, swing=1, down=3); base = dict(n=43, name="Playoffs, game 3", phase="PO", next=[], hot=[], pm=[], odds=[])
+        r = base | dict(total=2, games=[game("A", "B", 80, 70, .7), game("C", "D", 70, 75, .7)], ko=dict(odds=[dict(n="A", reach=[1, 1, .6, .4]), dict(n="C", reach=[1, .7, .4, .3])], stages=[dict(name="Playoffs", need=3, series=[s("A", "B", 3, 0, True), s("D", "C", 1, 2, False)])]))
+        t = " ".join(recap.write(r, None, [], True)); self.assertIn("A beat B 3-0 in the series and are in the Final Four. C lead D 2-1. A are the likeliest champions, at 40%, ahead of C at 30%.", t)
+        f = base | dict(name="Final", phase="FF", total=1, games=[game("A", "C", 70, 75, .7)], ko=dict(odds=[dict(n="C", reach=[1, 1, 1, 1])], stages=[dict(name="Final Four", need=1, series=[s("A", "C", 0, 1, True)])]))
+        self.assertEqual(recap.write(f, None, [], True), ["C beat A 75-70, although the forecast had given A a 70% chance.", "C are the champions."])
+
 if __name__ == "__main__": unittest.main()
