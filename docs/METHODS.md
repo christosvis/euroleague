@@ -29,6 +29,19 @@ On 30 December 2026 every claim in the recaps of rounds 1 to 20 was compared wit
 
 These cut-offs were chosen to keep the list short, not tested against results.
 
+## Comparing EuroCup groups
+
+Groups do not meet in the regular season, so results cannot rank them against each other. `euroleague/groups.py` asks how well each club did in the three seasons before, in the EuroCup and the Euroleague, and learns from every season since 2009-10 what that is worth. A group's number is the average for its clubs. It feeds the playoff chances and the list of strongest teams, and leaves every forecast inside a group unchanged.
+
+Measured on 31 December 2026 on 779 games between groups, from later stages of 17 seasons, each scored by weights from the other seasons:
+
+- **Inside groups the past says something:** its correlation with the new season's ratings is mostly between 0.4 and 0.75.
+- **Between groups it helps a little:** the error falls from 0.2208 to 0.2195, which luck alone could do (−0.0032 to +0.0008).
+- **Groups have been close to even.** The results fit best if groups differ from what the past suggests by 0 to 1 points. A spread of 3 points or more fits clearly worse. The page uses 1 point, so its ranges are about ±2.
+- **This season:** all four groups are within 0.6 points of each other.
+
+Repeat it with `uv run python -m euroleague.groups`. It does not look at this season's new players, so a club that changed completely is judged by its old results.
+
 ## Scouting sheet
 
 | Number | How it is made | Check |

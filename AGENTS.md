@@ -24,6 +24,8 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/table.py` | The official order of teams level on wins |
 | `euroleague/playoffs.py` | Names of the knockout rounds, the series, the bracket and the chances in it |
 | `euroleague/recap.py` | The written recap of each round, from the matchday numbers |
+| `euroleague/feed.py` | The recaps as an RSS feed |
+| `euroleague/groups.py` | How strong each EuroCup group is, from its clubs' past seasons |
 | `euroleague/shotmaps.py` | Shot areas and the packed shots for the shot maps page |
 | `euroleague/posters.py` | Every shot of four seasons, packed for the poster page |
 | `euroleague/scouting.py` | Team rates, rotation and close games for the scouting sheets |
