@@ -15,8 +15,8 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 6 | Similar player finder | Page | Done |
 | 7 | Automatic round recap | Text | Done |
 | 8 | Beat the model | Game | Done |
-| 9 | Ask-the-data assistant | Tool | Owner |
-| 10 | Shot map posters | Print | Owner |
+| 9 | Ask-the-data assistant | Tool | Ready |
+| 10 | Shot map posters | Print | Done |
 | 11 | EuroCup | Pages | Done |
 | 12 | Fantasy picks | Page | Done |
 | Q1 to Q9 | Questions worth asking | Articles | All done |
@@ -121,14 +121,17 @@ Left to do:
 ## 9. Ask-the-data assistant
 
 - **Shows:** a question such as "Olympiacos with and without Vezenkov", answered from the database, with the query visible.
-- **Owner decides:** it needs a paid model key and a backend that hides it, plus a spending limit. A free first step is a local command-line version using the owner's own key.
+- **Owner's decision (31 December 2026):** visitors use their own Claude key. It stays in their browser and goes only to Anthropic. No server, and no cost to the owner.
 - **Watch for:** read-only database access, a row and time limit, and "I cannot answer that" as a valid answer.
 - **Done when:** it gets at least 45 of 50 written test questions right.
 
 ## 10. Shot map posters
 
-- **Shows:** a career or a famous game as a print-ready file.
-- **Owner decides:** nothing may be sold before image, name and data rights are checked.
+Live at https://christosvis.github.io/euroleague/posters.html, and the same for the EuroCup. Reached from Shot maps, not from the menu (`INNER` in `euroleague/build.py`). Any player or team: everything since 2023-24, one season, or one game. The browser prints it or saves it as a PDF with the paper's exact size.
+
+- **Owner's decision (31 December 2026):** for printing only. Nothing is sold. No photos and no club logos on a poster.
+- **Data:** `euroleague/posters.py` packs every shot into three characters, rounded to 6 cm. `uv run python -m euroleague.posters` compares the totals with the box scores.
+- If you change the drawing, print a player, a team and one game to PDF. Each must be one page.
 
 ## 11. EuroCup
 
@@ -173,4 +176,4 @@ Published ones are listed at https://christosvis.github.io/euroleague/articles.h
 
 - [ ] Owner: move to its own address. Pages already carry no links to GitHub. Change `SITE` in `euroleague/clock.py` and the links in the docs when it happens.
 - [ ] Owner: read Euroleague's terms for reusing data.
-- [ ] Owner: choose a licence for this repo. Without one, others may look but not reuse.
+- [x] Licence. Owner's decision (31 December 2026): none, because the code is not for others to use. The repo stays public for now. Making it private needs another way to publish and to time updates: on a free account GitHub Pages goes offline, and wait timers need a public repo. The likely answer is a private repo for the code and a public one with only the finished pages and the clock.

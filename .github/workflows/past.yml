@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [wintest, similar, articles, fantasy, moving, playoffs]
+        what: [wintest, similar, articles, fantasy, moving, playoffs, posters]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -39,6 +39,7 @@ jobs:
           path: |
             site/*.html
             site/eurocup/index.html
+            site/eurocup/posters.html
             !site/scout.html
             !site/shots.html
             !site/lineups.html

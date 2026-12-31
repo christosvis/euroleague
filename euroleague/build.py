@@ -24,6 +24,10 @@ def shots(con, season):
     from . import shotmaps
     return shotmaps.report(con, season)
 
+def posters(con, season):
+    from . import posters
+    return posters.report(con, season)
+
 def scout(con, season):
     from . import scouting
     return scouting.report(con, season)
@@ -85,6 +89,8 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("similar.html", "Similar players", "similar.html", similar),
          ("fantasy.html", "Fantasy", "fantasy.html", picks),
          ("beat.html", "Beat the model", "beat.html", beat)]
+# Built for both competitions too, but reached from the page named last instead of the menu.
+INNER = [("posters.html", "Shot map posters", "posters.html", posters, "shots.html")]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
 ARTICLES = [("eurocup-form.html", "Does EuroCup form carry over?", "article.html", carry, "2026-12-30"),
             ("impact.html", "Which players make their team better?", "article.html", lift, "2026-12-30"),
@@ -108,8 +114,8 @@ CUPS_CSS = "nav{column-gap:18px}.cups{display:flex;gap:4px;align-items:center;ma
 
 def nav(current, cup="E", cups=("E",)):
     """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
-    here = LIST[0] if current in [a[0] for a in ARTICLES] else current      # inside an article, Articles is marked but still a way back
-    both = [p[0] for p in PAGES]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
+    here = LIST[0] if current in [a[0] for a in ARTICLES] else dict((p[0], p[4]) for p in INNER).get(current, current)      # inside an article, Articles is marked but still a way back
+    both = [p[0] for p in PAGES + INNER]; url = lambda c, f: ("../" if cup != "E" and c == "E" else "") + (store.FOLDER[c] if c != cup else "") + ("" if f == "index.html" else f) or "./"
     switch = '<div class="cups" role="group" aria-label="Competition">' + "".join(f'<a href="{url(c, current if current in both or c == "E" else "index.html")}"{" aria-current=true" if c == cup else ""}>{store.CUPS[c][1]}</a>' for c in cups) + "</div>" if len(cups) > 1 else ""
     links = [f'<a href="{url(cup if f in both else "E", f)}"{"" if f != here else " aria-current=page" if f == current else " aria-current=true"}>{t}</a>' for f, t in [p[:2] for p in PAGES] + [LIST[:2]]]
     return "<nav>" + switch + "".join(links) + THEME + "</nav>"
@@ -151,6 +157,7 @@ def build(con, season, cups=("E",)):
             if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
         write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
     for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo, cup=con.cup, cups=cups)
+    for file, _, template, data, _ in INNER: write(file, template, common | data(con, season), logo, cup=con.cup, cups=cups)
     from . import fantasy
     (out / "picks.json").write_text(json.dumps(fantasy.export(con), ensure_ascii=False), encoding="utf-8")     # the public record, and a spare copy for us
     loaded = [r[0] for r in con.execute("select distinct game from raw where season=? order by game", (season,))]
