@@ -96,6 +96,6 @@ def report(con, season):
         out[t] = dict(past=history[t], w=sum(won(g, t) for g in done), l=sum(not won(g, t) for g in done), coach=coach.get(t), net=net[t], net_rank=int(net_rank[t]), pace=pace[t], pace_rank=int(pace_rank[t]),
             off={k: [float(off[k][t]), int(ranks[k][0][t])] for k, _, _ in FACTORS}, dfn={k: [float(dfn[k][t]), int(ranks[k][1][t])] for k, _, _ in FACTORS},
             last=[side(g) | dict(us=g["home_pts"] if g["home"] == t else g["away_pts"], them=g["away_pts"] if g["home"] == t else g["home_pts"]) for g in done[-5:]][::-1], next=nxt and side(nxt), squad=squad,
-            close=dict(games=len(close_games[t]), w=sum(won(info[g], t) for g in close_games[t]), min=csec / 60, diff=int(cdiff), who=[dict(n=who[k], min=v[0] / 60, share=v[0] / csec, shots=v[1]) for v, k in last] if csec else []))
+            close=dict(games=len(close_games[t]), w=sum(won(info[g], t) for g in close_games[t]), min=csec / 60, diff=int(cdiff), who=[dict(id=k, n=who[k], min=v[0] / 60, share=v[0] / csec, shots=v[1]) for v, k in last] if csec else []))
     fixtures = [[g["home"], g["away"], g["tip"], *((g["home_pts"], g["away_pts"]) if g["played"] else ())] for g in games]
     return maps | dict(groups=bool(con.execute("select 1 from groups where season=?", (season,)).fetchone()), sheets=out, fixtures=fixtures, factors=[list(f) for f in FACTORS], league=league, lpace=lpace)
