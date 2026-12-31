@@ -112,6 +112,10 @@ b.addEventListener('click',()=>{const t=now()==='dark'?'light':'dark',same=t===o
 THEME_CSS = ".theme{margin:0 -10px 0 auto;flex:none;width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:4px;color:inherit;cursor:pointer}.theme:hover{background:var(--soft)}.theme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.theme .moon{fill:currentColor;stroke:none}.theme[data-now=dark] .moon,.theme[data-now=light] .sun{display:none}@media print{.theme{display:none!important}}"
 CUPS_CSS = "nav{column-gap:18px}.cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex:1 0 calc(100% - 70px);min-height:52px;margin:0 0 -4px}nav .cups~*{order:2}nav .cups~.theme{order:1;align-self:center}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
 
+def up(cup, other):
+    """The way from one competition's pages to the other's: "", "../" or "eurocup/"."""
+    return "" if cup == other else "../" if cup != "E" else store.FOLDER[other]
+
 def nav(current, cup="E", cups=("E",)):
     """The menu. With more than one competition built, it starts with a switch that stays on the same page where the other one has it."""
     here = LIST[0] if current in [a[0] for a in ARTICLES] else dict((p[0], p[4]) for p in INNER).get(current, current)      # inside an article, Articles is marked but still a way back
@@ -133,6 +137,11 @@ def logos(con, season):
             if t in png: out[t] = out[n] = t
     return out
 
+def away(con, cup, season):
+    """{code or name: way to the picture} for the clubs of the other competition, whose build writes the files."""
+    from .moving import beside
+    o = beside(con, cup); return {k: f"../{up(con.cup, cup)}logos/{v}" for k, v in logos(o, season).items()} if o else {}
+
 def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8"); court = (ROOT / "pages" / "court.js").read_text(encoding="utf-8")
     html = html.replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
@@ -147,7 +156,7 @@ def write(file, template, data, logo={}, title="", cup="E", cups=("E",)):
 def build(con, season, cups=("E",)):
     """Write every page of con's competition. cups lists the competitions being built, for the switch. Articles are about the Euroleague only."""
     _report.cache_clear()
-    logo = logos(con, season); common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
+    logo = logos(con, season); others = {k: v for c in cups if c != con.cup for k, v in away(con, c, season).items()}; common = dict(built=store.now().isoformat(), missing=len(store.missing(con, season)),
         games=con.execute("select count(distinct game) from raw where season=?", (season,)).fetchone()[0]); listed = []; out = SITE / store.FOLDER[con.cup]
     now = con.execute("select phase,round from games where season=? and played=1 order by round desc limit 1", (season,)).fetchone(); late = {n: x[0].lower() + x[1:] if not x.startswith("Final Four") else x for n, x in playoffs.rounds([dict(g) for g in con.execute("select phase,round from games where season=?", (season,))], con.cup, season).items() if not x.startswith("Round")}
     common |= dict(through=f"the {playoffs.AFTER[now['phase']]}" if now and now["phase"] in playoffs.NAMES else f"round {now['round'] if now else 0}", late=late)       # how other pages say how far the data goes
@@ -156,7 +165,7 @@ def build(con, season, cups=("E",)):
             d = data(con, season); write(file, template, common | d, logo, title, cups=cups)
             if d.get("ready", True): listed.append(dict(file=file, title=title, answer=d["answer"], day=day))
         write(LIST[0], LIST[2], common | dict(articles=listed), cups=cups)
-    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), logo, cup=con.cup, cups=cups)
+    for file, _, template, data in PAGES: write(file, template, common | data(con, season) | (dict(article=listed[0]) if file == "index.html" and listed else {}), others | logo if file == "similar.html" else logo, cup=con.cup, cups=cups)
     for file, _, template, data, _ in INNER: write(file, template, common | data(con, season), logo, cup=con.cup, cups=cups)
     from . import fantasy, feed
     (out / "feed.xml").write_text(feed.write(con, season, _report(con, season)), encoding="utf-8")
