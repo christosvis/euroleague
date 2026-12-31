@@ -15,7 +15,7 @@ What is built, what comes next, and what "done" means for each. Items are in the
 | 6 | Similar player finder | Page | Done |
 | 7 | Automatic round recap | Text | Done |
 | 8 | Beat the model | Game | Done |
-| 9 | Ask-the-data assistant | Tool | Ready |
+| 9 | Ask-the-data assistant | Tool | Built, waiting for the owner's test |
 | 10 | Shot map posters | Print | Done |
 | 11 | EuroCup | Pages | Done |
 | 12 | Fantasy picks | Page | Done |
@@ -123,8 +123,10 @@ Left to do:
 
 - **Shows:** a question such as "Olympiacos with and without Vezenkov", answered from the database, with the query visible.
 - **Owner's decision (31 December 2026):** visitors use their own Claude key. It stays in their browser and goes only to Anthropic. No server, and no cost to the owner.
-- **Watch for:** read-only database access, a row and time limit, and "I cannot answer that" as a valid answer.
-- **Done when:** it gets at least 45 of 50 written test questions right.
+- **How it works:** `euroleague/ask.py` packs eight tables and the lineups into `pages/ask.html`. Claude asks for lookups, `pages/ask.js` runs them in the browser, and the page shows each one. No SQL, no server. Model `claude-opus-5-6`, eight lookups in a row and 60 rows per lookup at most.
+- **The key:** kept for the tab, or in the browser if the visitor ticks the box. The page's Content-Security-Policy lets it connect to `api.anthropic.com` and nowhere else. Keep it that way, and never add a script from another site to this page. Other pages on the same address could read a remembered key, so the rule matters for the whole site.
+- **Done when:** it gets at least 45 of 50 written test questions right. Run `uv run python -m euroleague.ask`, open `site/asktest.html`, enter your own key and press the button. It costs one to three dollars. Never commit or publish that page.
+- [ ] Owner: run the test before this is published.
 
 ## 10. Shot map posters
 

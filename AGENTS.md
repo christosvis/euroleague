@@ -34,6 +34,7 @@ The site is written to `site/`. Open `site/index.html` directly; no server is ne
 | `euroleague/similar.py` | Player traits and distances for the similar players page, and the check behind them |
 | `euroleague/fantasy.py` | Predicted PIR, the picks for each round and their saved record |
 | `euroleague/beat.py` | The forecasts visitors pick against. Picks are kept by `pages/beat.html` in the visitor's browser |
+| `euroleague/ask.py` | Tables and test questions for Ask the data. The lookups are in `pages/ask.js` |
 | `euroleague/homecourt.py` | Numbers behind the home court article |
 | `euroleague/wintest.py` | Scores the in-game win chances on a season they have not seen. Not part of the build. |
 | `euroleague/build.py` | The list of pages, the menu, writing files to `site/` |
@@ -68,7 +69,7 @@ Merging to `main` publishes the site. Open a pull request and let the owner merg
 - **Check that inputs do not contain the answer.** Some fields in the feed are only filled in after the fact. See the flags note in `docs/DATA.md`. If a group of shots or games looks perfect, suspect the data.
 - **Say how sure you are.** Compare every model with a simple baseline. Do not rank players on tiny samples; state the minimum used.
 - **Do not copy code** from `giasemidis/euroleague_api` (GPLv3 or a paid licence) or from the other repos listed in the plan, which had no licence file when checked in December 2026.
-- **No secrets.** The site is static and public, so nothing in a page or this repo is private. Anything that needs an API key needs the owner's decision first.
+- **No secrets.** The site is static and public, so nothing in a page or this repo is private. Anything that needs an API key needs the owner's decision first. The one exception so far is `ask.html`, where visitors use their own key; never ask for, log or store it anywhere else.
 - **No player photos.** The rights are not ours. Club logos are the owner's decision (30 December 2026): use them only as a small mark in front of a team's name, through `logo(code or name)`. They belong to the clubs, so never edit or recolour them, and never commit the files.
 
 ## Page conventions
