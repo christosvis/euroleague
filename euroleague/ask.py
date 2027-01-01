@@ -14,8 +14,8 @@ ABOUT = dict(
     team_games="One row per team and game, with the team's own statistics. For what a team allowed, filter on opponent instead of team. possessions is an estimate and is the same for both teams.",
     player_games="This season only. One row per player and game played.",
     player_seasons="One row per player, club and season: totals over the season. Use for past seasons and for comparing seasons. Divide by games for averages.",
-    shot_areas="This season only. Shots from the field by player and area. Free throws are not included.",
-    team_shot_areas="This season only. Shots by team and area. side is 'taken' for the team's own shots and 'allowed' for its opponents' shots.",
+    shot_areas="This season only. Shots from the field by player and area. How well somebody shoots from an area is made divided by attempts, given as a percentage. Free throws are not included.",
+    team_shot_areas="This season only. Shots by team and area. side is 'taken' for the team's own shots and 'allowed' for its opponents' shots. How well a team shoots from an area is made divided by attempts, given as a percentage.",
     season_odds="This season: each team's record, projected wins and chances of finishing in the places named, from our model.",
     next_games="Games not yet played in the next round, with our model's chance that the home team wins.")
 
