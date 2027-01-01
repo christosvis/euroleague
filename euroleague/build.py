@@ -86,6 +86,10 @@ def _picks(con, season):
     from . import fantasy
     return fantasy.report(con, season)
 
+def asked(con, season):
+    from . import ask
+    return ask.report(con, season, _report(con, season))
+
 def picks(con, season): return {k: v for k, v in _picks(con, season).items() if k != "everyone"}       # predictions for all players are for their own pages
 
 def homecourt(con, season):
@@ -100,7 +104,8 @@ PAGES = [("index.html", "Matchday", "matchday.html", matchday),
          ("lineups.html", "Lineups", "lineups.html", lineups),
          ("similar.html", "Similar players", "similar.html", similar),
          ("fantasy.html", "Fantasy", "fantasy.html", picks),
-         ("beat.html", "Beat the model", "beat.html", beat)]
+         ("beat.html", "Beat the model", "beat.html", beat),
+         ("ask.html", "Ask", "ask.html", asked)]
 # Built for both competitions too, but reached from the page named last instead of the menu.
 INNER = [("posters.html", "Shot map posters", "posters.html", posters, "shots.html"), ("leaders.html", "Leaders", "leaders.html", leaders, "index.html")]
 # Newest first: file, question, template, function, day published. The function's dict needs an "answer" of a few sentences.
@@ -160,7 +165,7 @@ THEME = """<button id="theme" class="theme" type="button"><svg class="sun" viewB
 b.addEventListener('click',()=>{const t=now()==='dark'?'light':'dark',same=t===own();if(same)delete r.dataset.theme;else r.dataset.theme=t;show();try{same?localStorage.removeItem('theme'):localStorage.setItem('theme',t)}catch{}})}
 </script>"""
 THEME_CSS = ".theme{margin:0 -10px 0 auto;flex:none;width:44px;height:44px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:4px;color:inherit;cursor:pointer}.theme:hover{background:var(--soft)}.theme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.theme .moon{fill:currentColor;stroke:none}.theme[data-now=dark] .moon,.theme[data-now=light] .sun{display:none}@media print{.theme{display:none!important}}"
-CUPS_CSS = "nav{column-gap:18px}.cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex:1 0 calc(100% - 70px);min-height:52px;margin:0 0 -4px}nav .cups~*{order:2}nav .cups~.theme{order:1;align-self:center}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
+CUPS_CSS = "nav{column-gap:clamp(12px,1.05vw,18px)}@media(max-width:700px){nav{column-gap:18px}}.cups{display:flex;gap:4px;align-items:center;margin-right:4px}.cups a,.cups a[aria-current]{min-height:32px;padding:0 10px;border:1px solid var(--mut);border-radius:4px;box-shadow:none;font-weight:600;font-size:14px}.cups a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(max-width:700px){nav .cups{flex:1 0 calc(100% - 70px);min-height:52px;margin:0 0 -4px}nav .cups~*{order:2}nav .cups~.theme{order:1;align-self:center}nav .cups a,nav .cups a[aria-current]{min-height:40px;flex:1;justify-content:center}}@media print{.cups{display:none!important}}"
 
 def up(cup, other):
     """The way from one competition's pages to the other's: "", "../" or "eurocup/"."""
@@ -195,7 +200,7 @@ def away(con, cup, season):
 
 def write(file, template, data, logo={}, title="", cup="E", cups=("E",), quiet=False):
     html = (ROOT / "pages" / template).read_text(encoding="utf-8"); court = (ROOT / "pages" / "court.js").read_text(encoding="utf-8")
-    html = html.replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
+    html = html.replace("/*ASK*/", (ROOT / "pages" / "ask.js").read_text(encoding="utf-8")).replace("/*AI*/", (ROOT / "pages" / "ai.js").read_text(encoding="utf-8")).replace("/*COURT*/", court).replace("/*LINES*/", next(l for l in court.splitlines() if l.startswith("const lines=")))      # the whole shot-map kit, or only the lines of the court
     html = html.replace("/*LOGO*/", LOGO_JS % json.dumps(logo, ensure_ascii=False)).replace("</style>", LOGO_CSS + "\n</style>", 1) if "/*LOGO*/" in html else html
     if "/*FIND*/" in html: html = html.replace("/*FIND*/", (ROOT / "pages" / "find.js").read_text(encoding="utf-8")).replace("</style>", FIND_CSS + "\n</style>", 1)
     html = html.replace("<!--TITLE-->", escape(title)).replace("{{CUP}}", store.CUPS[cup][1]).replace("</style>", CUPS_CSS + THEME_CSS + "\n</style>", 1)

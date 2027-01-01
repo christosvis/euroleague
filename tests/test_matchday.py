@@ -1,9 +1,10 @@
 """Run with: uv run python -m unittest discover tests"""
-import datetime as dt, gzip, io, json, unittest, urllib.error
+import datetime as dt, gzip, io, json, pathlib, shutil, subprocess, unittest, urllib.error
 from unittest import mock
 import numpy as np, pandas as pd
-from euroleague import analyse, posters, articles, beat, build, clock, fantasy, homecourt, leaders, lineups, live, moving, players, playoffs, recap, scouting, shotmaps, similar, store, table, teams, wintest
+from euroleague import analyse, posters, articles, ask, beat, build, clock, fantasy, homecourt, leaders, lineups, live, moving, players, playoffs, recap, scouting, shotmaps, similar, store, table, teams, wintest
 
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 def row(typ, team="", clock="", a=None, b=None, pid=""): return dict(PLAYTYPE=typ, CODETEAM=team, PLAYER_ID=pid, MARKERTIME=clock, POINTS_A=a, POINTS_B=b)
 def feeds():
     pl = lambda t, pts: [dict(Player_ID=f"{t}{i}", Player=f"X, {t}{i}", IsStarter=1, Minutes="40:00", Points=pts if i == 0 else 0, FieldGoalsAttempted2=int(i == 0), FieldGoalsAttempted3=0, Plusminus=0) for i in range(5)]
@@ -290,6 +291,29 @@ class T(unittest.TestCase):
     def test_shot_model_ignores_flags_that_reveal_the_result(self):
         s = pd.DataFrame(dict(x=[100, 100], y=[200, 200], value=[2, 2], made=[0, 1], fastbreak=[0, 1], second_chance=[0, 1])); f = analyse.shot_features(s)
         self.assertEqual(f[0].tolist(), f[1].tolist()); self.assertEqual(f.shape[1], len(analyse.SHOT_FEATURES))
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_lookups(self):
+        """The page's lookups against the same sums in pandas."""
+        rng = np.random.default_rng(0); n = 400; d = pd.DataFrame(dict(date=[f"2026-1{i % 3}-0{i % 9 + 1}" for i in range(n)], player=rng.choice(["Ana Šarić", "Bo Li", "Bo Lind", "Cy O'Neal"], n), team=rng.choice(["Red", "Blue"], n), points=rng.integers(0, 30, n), made=rng.integers(0, 5, n), taken=rng.integers(5, 9, n)))
+        rows = [0, 1, 600, *[3] + [0] * 4 + [1, 1, 1, 1, 0, 0, 0], *[2] + [0] * 4 + [1, 0, 0, 0, 0, 0, 0], 100, 200, 0, 2, 300, *[2] + [0] * 4 + [0, 0, 0, 0, 0, 0, 0], *[2] + [0] * 4 + [1, 0, 0, 0, 0, 0, 0], 0, 0]
+        data = dict(tables=dict(games=dict(about="", n=n, c=ask.pack(d))), lineups=dict(teams=[["R", "Red", [["1", "Ana Šarić"], ["2", "Bo Li"]], rows]], wide=5 + 2 * len(lineups.SIDE), noise=1, seasons=1)); look = lambda **k: ("look_up", dict(table="games", **k)); w = lambda c, o, v: dict(column=c, op=o, value=v)
+        calls = [look(group_by=["player"], calculate=[dict(name="p", does="average", column="points"), dict(name="r", does="ratio", column="made", divide_by="taken"), dict(name="n", does="count")], where=[w("team", "=", "red"), w("points", ">=", 10)], keep=[dict(name="n", op=">=", value=5)], sort_by="p"),
+            look(calculate=[dict(name="s", does="sum", column="points"), dict(name="hi", does="highest", column="points"), dict(name="lo", does="lowest", column="points")], where=[w("date", ">=", "2026-11-01"), w("player", "in", ["saric", "oneal", "O'Neal"][::2])]), look(columns=["player", "points"], where=[w("points", ">", 27)], sort_by="points", lowest_first=True, limit=500),
+            look(where=[w("player", "=", "Bo")]), look(where=[w("player", "=", "Zed")]), look(where=[w("salary", "=", 1)]), look(calculate=[dict(name="x", does="sum", column="player")]), ("drop_table", {}), look(where=[w("points", ">", "many")]), ("with_and_without", dict(team="Red", on=["Saric"])), look(calculate=[dict(name="x", does="average", column="points")], where=[w("points", ">", 99)]),
+            *[look(calculate=[dict(name="p", does="average", column="points"), dict(name="n", does="count")], **k) for k in (dict(keep=[dict(name="n", op=">=", value=10)]), dict(sort_by="p"))]]          # ranking everybody without grouping, as a real model did
+        out = json.loads(subprocess.run(["node", str(ROOT / "tests" / "ask.js")], input=json.dumps(dict(data=data, calls=calls)), capture_output=True, text=True, check=True).stdout)
+        f = d[(d.team == "Red") & (d.points >= 10)].groupby("player"); e = pd.DataFrame(dict(p=f.points.mean(), r=f.made.sum() / f.taken.sum(), n=f.size())).query("n>=5").sort_values("p", ascending=False).round(3); self.assertEqual([r[0] for r in out[0]["rows"]], list(e.index)); np.testing.assert_allclose([r[1:] for r in out[0]["rows"]], e.values, atol=.0011)
+        f = d[(d.date >= "2026-11-01") & d.player.isin(["Ana Šarić", "Cy O'Neal"])].points; self.assertEqual(out[1]["rows"], [[f.sum(), f.max(), f.min()]]); f = d[d.points > 27]; self.assertEqual((out[2]["found"], [r[1] for r in out[2]["rows"]]), (len(f), sorted(f.points)[:60]))
+        self.assertIn("Bo Li, Bo Lind", out[3]["error"]); self.assertIn("Possible values", out[4]["error"]); self.assertIn("Columns: date", out[5]["error"]); self.assertTrue(all("error" in o for o in out[6:9])); self.assertEqual(out[10]["rows"], [[None]]); self.assertTrue(all('add group_by, such as ["player"]' in o["error"] for o in out[11:13]), out[11:13])
+        r = rows[2:2 + 1 + 2 * len(lineups.SIDE)]; a = out[9]["rows"][0]; self.assertEqual(a[1:4], [10, 1, round(100 * lineups.margin(r) / lineups.poss(r), 1)]); self.assertAlmostEqual(a[5], (100 * lineups.margin(r) - 100) / lineups.poss(r), 1)
+    def test_ask_page_talks_to_the_listed_companies_only(self):
+        page = (ROOT / "pages" / "ask.html").read_text(encoding="utf-8"); ai = (ROOT / "pages" / "ai.js").read_text(encoding="utf-8"); import re
+        allowed = re.search(r"connect-src ([^;]+);", page)[1].split(); self.assertEqual(sorted(allowed), sorted({re.match(r"https://[^/]+", u)[0] for u in re.findall(r"url:'([^']+)'", ai)}))
+        self.assertEqual((page.count("fetch("), ai.count("fetch(")), (0, 1)); self.assertLess(page.index("Content-Security-Policy"), page.index("<script")); self.assertIsNone(re.search(r"sk-ant-api|gsk_\w{20}|AIza\w{20}", page + ai))
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_every_ai_company_in_its_own_format(self):
+        r = subprocess.run(["node", str(ROOT / "tests" / "ai.js")], capture_output=True, text=True); self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr)
     def test_24_teams(self):
         self.assertEqual([n for n, _ in analyse.aims({}, 24)], [6, 12]); self.assertEqual([n for n, _ in analyse.aims({}, 20)], [6, 10])
         T = [f"T{i:02d}" for i in range(24)]; games = [dict(game=i, home=h, away=a, home_pts=80 + T.index(a), away_pts=80 + T.index(h)) for i, (h, a) in enumerate((h, a) for h in T for a in T if h != a and (T.index(h) < 12) == (T.index(a) < 12) or T.index(h) < 12 <= T.index(a))]

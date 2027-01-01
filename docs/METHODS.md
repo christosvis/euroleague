@@ -77,6 +77,14 @@ Repeat it with `uv run python -m euroleague.groups`. It does not look at this se
 
 Repeat it with `uv run python -m euroleague.adjust`.
 
+## Ask the data
+
+- **The lookups** are checked against the same sums in pandas, on made-up tables in the tests. On 31 December 2026 the lookups behind 43 of the 50 test questions were also written by hand and compared with answers worked out in Python. All 43 matched in the Euroleague and 42 in the EuroCup, where two players were level.
+- **The AI models' own answers.** Groq's `openai/gpt-oss-120b` got 48 of the 50 test questions right (finished 1 January 2027; the target was 45), for about 11 cents at normal prices. No other model has been tested. Expect small models to do worse.
+- **The two misses:** for the best PIR it did not group by player and gave the average of everybody. A lookup that ranks or filters one total is now refused, with the reason, so the model can try again. For the best finisher at the rim it named the right player, but gave points per attempt (1.95) where the test wanted the percentage (97.5). The model is now told to give percentages. Neither question has been asked again since, so the score stays at 48.
+- **The requests** to each company are tested against stand-ins that answer in its format (`tests/ai.js`). On 31 December 2026 the page also reached all eight with a made-up key and showed each refusal. See item 9 in [PLAN.md](PLAN.md#9-ask-the-data-assistant).
+- Six of the 50 questions cannot be answered from the data, and the right answer is to say so.
+
 ## Player pages
 
 Nothing new is estimated. Shots, lineups, similar players, predictions and win chances are the numbers of those pages.

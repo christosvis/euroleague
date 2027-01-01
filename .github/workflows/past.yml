@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, euroleague/adjust.py, euroleague/lineups.py, euroleague/scouting.py, pages/scout.html, pages/lineups.html, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html, euroleague/players.py, pages/player.html, euroleague/teams.py, pages/team.html, euroleague/leaders.py, pages/leaders.html, pages/article.html]
+    paths: [.github/workflows/past.yml, euroleague/wintest.py, euroleague/similar.py, euroleague/adjust.py, euroleague/ask.py, pages/ask.html, pages/ask.js, pages/ai.js, euroleague/lineups.py, euroleague/scouting.py, pages/scout.html, pages/lineups.html, pages/similar.html, euroleague/articles.py, pages/article.html, euroleague/fantasy.py, pages/fantasy.html, euroleague/moving.py, euroleague/playoffs.py, euroleague/table.py, euroleague/posters.py, pages/posters.html, euroleague/players.py, pages/player.html, euroleague/teams.py, pages/team.html, euroleague/leaders.py, pages/leaders.html, pages/article.html]
 permissions:
   contents: read
 jobs:
@@ -42,6 +42,7 @@ jobs:
             site/eurocup/posters.html
             site/eurocup/lineups.html
             site/eurocup/scout.html
+            site/eurocup/ask.html
             site/eurocup/similar.html
             site/eurocup/team-ARI.html
             !site/shots.html
